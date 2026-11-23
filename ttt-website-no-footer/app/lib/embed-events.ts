@@ -13,3 +13,12 @@ export function notifyOnboardingSubmitted(service: string) {
     // "*" is fine: the payload holds no personal data, only the service name.
     window.parent.postMessage({ type: "ONBOARDING_SUBMITTED", service }, "*");
 }
+
+/**
+ * Same idea for the contact form embedded on other WordPress pages
+ * (/embed/contact). The host listens for { type: "CONTACT_SUBMITTED" }.
+ */
+export function notifyContactSubmitted() {
+    if (typeof window === "undefined" || window.parent === window) return;
+    window.parent.postMessage({ type: "CONTACT_SUBMITTED" }, "*");
+}

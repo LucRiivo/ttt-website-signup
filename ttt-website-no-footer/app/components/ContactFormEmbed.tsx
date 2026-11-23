@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { CheckCircle, AlertCircle } from "lucide-react";
 import { submitContactForm } from "../actions";
+import { notifyContactSubmitted } from "../lib/embed-events";
 
 type Status = "idle" | "loading" | "success" | "error";
 
@@ -33,6 +34,7 @@ export default function ContactFormEmbed() {
         const result = await submitContactForm(formData);
         if (result.success) {
             setStatus("success");
+            notifyContactSubmitted();
         } else {
             setStatus("error");
             setErrorMessage(result.error || "Submission failed. Please try again.");
