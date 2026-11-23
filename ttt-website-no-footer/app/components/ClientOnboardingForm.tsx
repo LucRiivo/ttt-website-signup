@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from 'react';
+import { notifyOnboardingSubmitted } from '@/app/lib/embed-events';
 import {
     Building2,
     User,
@@ -179,6 +180,7 @@ export default function ClientOnboardingForm({ onBack }: ClientOnboardingFormPro
                 files: formData.files
             }, 'accounting', backgroundLeadId ? { existingLeadId: backgroundLeadId } : undefined);
             setSubmitted(true);
+            notifyOnboardingSubmitted('accounting');
             window.scrollTo({ top: 0, behavior: 'smooth' });
         } catch (error) {
             console.error("Error submitting form:", error);

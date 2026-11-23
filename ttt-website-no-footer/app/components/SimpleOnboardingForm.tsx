@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from 'react';
+import { notifyOnboardingSubmitted } from '@/app/lib/embed-events';
 import {
     User,
     Mail,
@@ -131,6 +132,7 @@ export default function SimpleOnboardingForm({ serviceType, onBack }: SimpleOnbo
                 setLoeToken(result.loeToken);
             }
             setSubmitted(true);
+            notifyOnboardingSubmitted(serviceType);
             window.scrollTo({ top: 0, behavior: 'smooth' });
         } catch (error) {
             console.error("Error submitting form:", error);
