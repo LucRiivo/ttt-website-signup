@@ -892,7 +892,7 @@ export async function submitTaxEnquiry(input: TaxEnquiryInput): Promise<TaxEnqui
 
     const firstName = input.firstName.trim(), surname = input.surname.trim(), fullName = `${firstName} ${surname}`;
     const incomeLabels = INCOME_TYPES.filter(t => input.incomeTypes.includes(t.value)).map(t => (t.value === INCOME_OTHER && input.otherIncome.trim() ? `Other: ${input.otherIncome.trim()}` : t.label));
-    const helpLabels = HELP_WITH.filter(h => input.helpWith.includes(h.value)).map(h => h.label);
+    const helpLabel = HELP_WITH.find(h => h.value === input.helpWith)?.label ?? '';
     let industryId = GUID_RE.test(input.industryId) ? input.industryId : '';
     // A name typed under "Other", or picked from the form's own copy of the list, becomes the industry record when one
     // has that name; otherwise it is kept as text in riivo_otherindustry.
@@ -908,7 +908,7 @@ export async function submitTaxEnquiry(input: TaxEnquiryInput): Promise<TaxEnqui
         input.notes.trim(),
         `Income: ${incomeLabels.join(', ')}`,
         `Service: ${input.services.join(', ')}`,
-        `Help with: ${helpLabels.join(', ')}`,
+        `Help with: ${helpLabel}`,
         input.taxNumber ? `Tax number: ${input.taxNumber}` : '',
         input.jobTitle.trim() ? `Job title: ${input.jobTitle.trim()}` : '',
         input.company.trim() ? `Company: ${input.company.trim()}` : '',
@@ -937,10 +937,10 @@ export async function submitTaxEnquiry(input: TaxEnquiryInput): Promise<TaxEnqui
             riivo_incometypes: input.incomeTypes.join(','),
             riivo_sourcecode: codes.length ? codes.join(',') : null,
             riivo_requestedservice: input.services.join('; '),
-            // Multi-select choice: Dataverse takes the values as one comma-separated string.
-            riivo_helpwith: input.helpWith.join(','),
+            riivo_helpwith: input.helpWith,
             riivo_jobtitle: input.jobTitle.trim() || null,
-            riivo_companyname: input.company.trim() || null,
+            // An individual's employer: the CRM form keeps it beside Job Title (riivo_companyname is a business client's own name).
+            riivo_company: input.company.trim() || null,
             riivo_otherindustry: typedIndustry || null,
             riivo_emailoptin: input.marketingOptIn,
         },

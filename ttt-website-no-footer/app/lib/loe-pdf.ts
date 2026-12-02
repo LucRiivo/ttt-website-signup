@@ -187,7 +187,7 @@ export async function buildSignedLoePdf(
     drawRow("Source SHA-256:", hashSourceDocument(sourceBytes));
     drawRow("Client IP:", metadata.ipAddress || "Not recorded");
     drawRow("User agent:", metadata.userAgent || "Not recorded");
-    drawRow("POPIA marketing opt-out:", metadata.optOutMarketing ? "Yes — opted out" : "No — consent given");
+    drawRow("POPIA marketing opt-out:", metadata.optOutMarketing ? "Yes, opted out" : "No, consent given");
 
     cursorY -= 10;
     page.drawText("Acknowledgement", {
@@ -261,7 +261,7 @@ export async function buildSignedLoePdf(
     });
 
     const footerY = 36;
-    page.drawText(`TTT Tax Services — Practice 5403160 — ${metadata.referenceId}`, {
+    page.drawText(`TTT Tax Services | Practice 5403160 | ${metadata.referenceId}`, {
         x: margin,
         y: footerY,
         size: 8,
@@ -313,7 +313,7 @@ function fillLoeFormFields(
     const dayStr = String(signedDate.getUTCDate());
     const monthStr = MONTH_NAMES[signedDate.getUTCMonth()];
     const yearStr = String(signedDate.getUTCFullYear()).slice(-2);
-    const accountTypeNumber = [metadata.accountType, metadata.accountNumber].filter(Boolean).join(" — ");
+    const accountTypeNumber = [metadata.accountType, metadata.accountNumber].filter(Boolean).join(" - ");
 
     const textFieldValues: Array<[string, string]> = [
         [LOE_FIELD_NAMES.fullName, metadata.fullName],
@@ -420,7 +420,7 @@ function fillLoePage1(
     // Right column — banking
     draw(metadata.bankName, PAGE1_COORDS.rightCol.bankName.x, PAGE1_COORDS.rightCol.bankName.y);
     draw(metadata.accountName, PAGE1_COORDS.rightCol.accountName.x, PAGE1_COORDS.rightCol.accountName.y);
-    const accountTypeNumber = [metadata.accountType, metadata.accountNumber].filter(Boolean).join(" — ");
+    const accountTypeNumber = [metadata.accountType, metadata.accountNumber].filter(Boolean).join(" - ");
     draw(accountTypeNumber, PAGE1_COORDS.rightCol.accountTypeNumber.x, PAGE1_COORDS.rightCol.accountTypeNumber.y);
     draw(metadata.branchCode, PAGE1_COORDS.rightCol.branchCode.x, PAGE1_COORDS.rightCol.branchCode.y);
 

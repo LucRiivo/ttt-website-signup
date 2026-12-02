@@ -22,7 +22,7 @@ type Errors = Partial<Record<string, string>>;
 
 const EMPTY: TaxEnquiryInput = {
     firstName: '', surname: '', mobile: '', email: '', idNumber: '', taxNumber: '',
-    incomeTypes: [], otherIncome: '', services: [], helpWith: [], industryId: '', otherIndustry: '', jobTitle: '', company: '',
+    incomeTypes: [], otherIncome: '', services: [], helpWith: null, industryId: '', otherIndustry: '', jobTitle: '', company: '',
     notes: '', acceptedTerms: false, marketingOptIn: false, referralCode: '', referralSource: '', marketerSlug: '',
 };
 
@@ -83,7 +83,7 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
             show('email', check.email(d.email)), show('idNumber', check.idNumber(d.idNumber)), show('taxNumber', check.taxNumber(d.taxNumber))].every(Boolean);
         if (n === 1) return [show('incomeTypes', d.incomeTypes.length ? '' : 'Tick at least one type of income.'),
             show('otherIncome', d.incomeTypes.includes(INCOME_OTHER) ? check.otherText(d.otherIncome, 'what other income you receive') : '')].every(Boolean);
-        if (n === 2) return [show('services', d.services.length ? '' : 'Choose at least one service.'), show('helpWith', d.helpWith.length ? '' : 'Choose at least one thing you would like help with.')].every(Boolean);
+        if (n === 2) return [show('services', d.services.length ? '' : 'Choose at least one service.'), show('helpWith', d.helpWith != null ? '' : 'Choose what you would like help with.')].every(Boolean);
         if (n === 3) return [show('otherIndustry', d.industryId === 'other' ? check.otherText(d.otherIndustry, 'your industry') : ''),
             show('jobTitle', check.jobTitle(d.jobTitle)), show('company', check.company(d.company))].every(Boolean);
         return show('acceptedTerms', d.acceptedTerms ? '' : 'Tick this box to accept the Terms & Conditions.');
@@ -215,9 +215,9 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
                             {SERVICES.map(s => <Choice key={s} type="checkbox" name="service" checked={d.services.includes(s)} onChange={() => set('services', toggle(d.services, s))}>{s}</Choice>)}
                         </div>
                         <Err msg={err.services} />
-                        <p className="text-[0.95rem] font-medium text-slate-800 mt-5 mb-2.5">What would you like help with? <Req /> <span className="text-slate-500 font-normal">Tick all that apply.</span></p>
-                        <div role="group" aria-label="What would you like help with" className="grid grid-cols-2 gap-2">
-                            {HELP_WITH.map(h => <Choice key={h.value} type="checkbox" name="helpWith" checked={d.helpWith.includes(h.value)} onChange={() => set('helpWith', toggle(d.helpWith, h.value))}>{h.label}</Choice>)}
+                        <p className="text-[0.95rem] font-medium text-slate-800 mt-5 mb-2.5">What would you like help with? <Req /> <span className="text-slate-500 font-normal">Choose one.</span></p>
+                        <div role="radiogroup" aria-label="What would you like help with" className="grid grid-cols-2 gap-2">
+                            {HELP_WITH.map(h => <Choice key={h.value} type="radio" name="helpWith" checked={d.helpWith === h.value} onChange={() => set('helpWith', h.value)}>{h.label}</Choice>)}
                         </div>
                         <Err msg={err.helpWith} />
                     </>}

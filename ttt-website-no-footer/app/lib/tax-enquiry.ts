@@ -108,7 +108,7 @@ export interface TaxEnquiryInput {
     incomeTypes: number[];
     otherIncome: string;
     services: string[];
-    helpWith: number[];
+    helpWith: number | null;
     industryId: string;
     otherIndustry: string;
     jobTitle: string;
@@ -129,7 +129,7 @@ export function firstProblem(x: TaxEnquiryInput): string {
         x.incomeTypes.length ? '' : 'Tick at least one type of income.',
         x.incomeTypes.includes(INCOME_OTHER) ? check.otherText(x.otherIncome, 'what other income you receive') : '',
         x.services.length && x.services.every(v => (SERVICES as readonly string[]).includes(v)) ? '' : 'Choose at least one service.',
-        x.helpWith.length && x.helpWith.every(v => HELP_WITH.some(h => h.value === v)) ? '' : 'Choose at least one thing you would like help with.',
+        HELP_WITH.some(h => h.value === x.helpWith) ? '' : 'Choose what you would like help with.',
         x.industryId === 'other' ? check.otherText(x.otherIndustry, 'your industry') : '',
         check.jobTitle(x.jobTitle), check.company(x.company),
         x.notes.length > 500 ? 'Keep the additional information under 500 characters.' : '',
