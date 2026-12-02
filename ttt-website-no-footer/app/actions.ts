@@ -893,7 +893,16 @@ export async function submitTaxEnquiry(input: TaxEnquiryInput): Promise<TaxEnqui
     const firstName = input.firstName.trim(), surname = input.surname.trim(), fullName = `${firstName} ${surname}`;
     const incomeLabels = INCOME_TYPES.filter(t => input.incomeTypes.includes(t.value)).map(t => (t.value === INCOME_OTHER && input.otherIncome.trim() ? `Other: ${input.otherIncome.trim()}` : t.label));
     const helpLabels = HELP_WITH.filter(h => input.helpWith.includes(h.value)).map(h => h.label);
-    const industryId = GUID_RE.test(input.industryId) ? input.industryId : '';
+    let industryId = GUID_RE.test(input.industryId) ? input.industryId : '';
+    // A name typed under "Other", or picked from the form's own copy of the list, becomes the industry record when one
+    // has that name; otherwise it is kept as text in riivo_otherindustry.
+    let typedIndustry = input.industryId === 'other' ? input.otherIndustry.trim() : '';
+    if (!industryId && typedIndustry) {
+        try {
+            const hit = (await getIndustries()).find((i: { id: string; name: string }) => i.name.toLowerCase() === typedIndustry.toLowerCase());
+            if (hit) { industryId = hit.id; typedIndustry = ''; }
+        } catch { /* kept as text */ }
+    }
     // The team email and My Day read the lead's notes ("Message: ..."), so the answers are written there too.
     const message = [
         input.notes.trim(),
@@ -903,7 +912,7 @@ export async function submitTaxEnquiry(input: TaxEnquiryInput): Promise<TaxEnqui
         input.taxNumber ? `Tax number: ${input.taxNumber}` : '',
         input.jobTitle.trim() ? `Job title: ${input.jobTitle.trim()}` : '',
         input.company.trim() ? `Company: ${input.company.trim()}` : '',
-        input.industryId === 'other' ? `Industry: ${input.otherIndustry.trim()}` : '',
+        typedIndustry ? `Industry: ${typedIndustry}` : '',
     ].filter(Boolean).join('\n');
     const codes = sourceCodesFor(input.incomeTypes);
 
@@ -932,7 +941,7 @@ export async function submitTaxEnquiry(input: TaxEnquiryInput): Promise<TaxEnqui
             riivo_helpwith: input.helpWith.join(','),
             riivo_jobtitle: input.jobTitle.trim() || null,
             riivo_companyname: input.company.trim() || null,
-            riivo_otherindustry: input.industryId === 'other' ? input.otherIndustry.trim() : null,
+            riivo_otherindustry: typedIndustry || null,
             riivo_emailoptin: input.marketingOptIn,
         },
     });
@@ -951,7 +960,7 @@ export async function submitTaxEnquiry(input: TaxEnquiryInput): Promise<TaxEnqui
     const referenceId = buildReferenceId(leadId, signedAt);
     let ipAddress = '';
     try { const h = await headers(); ipAddress = (h.get('x-forwarded-for') || '').split(',')[0].trim() || h.get('x-real-ip') || ''; } catch { ipAddress = ''; }
-    let industryName = input.industryId === 'other' ? input.otherIndustry.trim() : '';
+    let industryName = typedIndustry;
     if (industryId) { try { industryName = (await getIndustries()).find((i: { id: string; name: string }) => i.id === industryId)?.name || ''; } catch { /* the PDF shows no industry */ } }
 
     const metadata: SignatureMetadata = {

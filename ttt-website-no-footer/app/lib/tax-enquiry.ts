@@ -23,6 +23,22 @@ export const HELP_WITH = [
     { value: 463630003, label: 'Unsure' },
 ] as const;
 
+/** The industries in Dataverse (riivo_industry, 61 active in Dev on 2 Dec 2026). The form lists Dataverse's own records
+ *  when it can read them; this copy is only shown when it can't, and the server matches the picked name back to its
+ *  record, so a lead never loses the industry. */
+export const COMMON_INDUSTRIES = [
+    'Academic Researcher', 'Accounting', 'Admin / Office Support', 'Agriculture / Farming', 'Business Owner', 'Construction',
+    'Consulting', 'Content Creator', 'Creative / Designer', 'Dentist', 'Digital Marketer', 'E-commerce', 'Electrician',
+    'Engineering', 'Estate Agent', 'Events & Entertainment', 'Financial Advisor', 'Fitness', 'Freelancer',
+    'Health & Wellness Practitioner', 'Hospitality & Tourism', 'Human Resources', 'Import & Export', 'Independent Contractor',
+    'Insurance', 'IT Sales', 'Lecturer', 'Legal Services', 'Manufacturing', 'Maritime / Seafaring', 'Medical Doctor',
+    'Medical Rep', 'Mining', 'Motor Industry', 'Non-Profit / NGO', 'Nurse', 'Occupational Therapist', 'Photographer',
+    'Physiotherapist', 'Pilot', 'Plumber', 'Professional Athlete', 'Property Broker', 'Psychologist', 'Real Estate Developer',
+    'Recruitment', 'Renewable Energy', 'Restaurant & Catering', 'Retail', 'Security Services', 'SME', 'Software Developer',
+    'Sportsman or Sportswoman', 'Teacher', 'Technician', 'Telecoms', 'Transport & Logistics', 'Travel', 'Videographer',
+    'Wholesale',
+] as const;
+
 /** Saved as text in new_lead.riivo_requestedservice, several joined with "; ". */
 export const SERVICES = [
     'Personal income tax return',
@@ -55,7 +71,6 @@ const L = 'A-Za-zÀ-ÖØ-öø-ÿ';
 const NAME_RE = new RegExp(`^[${L}]+(?:[ '’-][${L}]+)*$`);
 /** Job title and company name: letters, numbers and punctuation; only < > and control characters are refused. */
 const FREE_TEXT_RE = /^[^<>\u0000-\u001f]+$/;
-const WORDS_RE = new RegExp(`^[${L}][ ${L},&'’/-]*$`);
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 /** A South African ID number: 13 digits, a real date of birth, citizenship 0 or 1, and the Luhn check digit. */
@@ -77,7 +92,7 @@ export const check = {
     email: (v: string) => (!v.trim() ? 'Enter your email address.' : !v.includes('@') ? 'Email address must include an @.' : !EMAIL_RE.test(v.trim()) ? 'Enter a valid email address, for example name@example.co.za.' : ''),
     idNumber: (v: string) => (!v ? 'Enter your SA ID number.' : !/^\d+$/.test(v) ? 'ID number can only contain digits.' : v.length !== 13 ? `ID number must be exactly 13 digits (${v.length} entered).` : !validSaId(v) ? 'This is not a valid SA ID number. Please check it.' : ''),
     taxNumber: (v: string) => (!v ? '' : !/^\d+$/.test(v) ? 'Tax number can only contain digits.' : v.length !== 10 ? `A SARS tax number is exactly 10 digits (${v.length} entered).` : !/^[01239]/.test(v) ? 'A SARS tax number starts with 0, 1, 2, 3 or 9.' : ''),
-    otherText: (v: string, what: string) => (!v.trim() ? `Tell us ${what}.` : !WORDS_RE.test(v.trim()) ? 'Use letters only for this answer.' : ''),
+    otherText: (v: string, what: string) => (!v.trim() ? `Tell us ${what}.` : !FREE_TEXT_RE.test(v.trim()) ? 'This answer cannot contain < or >.' : ''),
     jobTitle: (v: string) => (!v.trim() ? '' : !FREE_TEXT_RE.test(v.trim()) ? 'Job title cannot contain < or >.' : ''),
     company: (v: string) => (!v.trim() ? '' : !FREE_TEXT_RE.test(v.trim()) ? 'Company name cannot contain < or >.' : ''),
 };

@@ -41,9 +41,17 @@ export default function IframeResizer() {
         const mo = new MutationObserver(sendHeight);
         mo.observe(document.body, { childList: true, subtree: true, attributes: true });
 
+        // TTTFG-5925 (Daniel, 2 Dec 2026): the WordPress page's resize script is held back by LiteSpeed until the
+        // visitor's first scroll or mouse move, so the messages above arrive before anyone listens and the frame
+        // keeps its small starting height, with its own scrollbar, until something on the form changes. Repeating
+        // the height every second while the tab is visible reaches the listener within a second of it starting.
+        // The message is a few bytes and the page ignores an unchanged height.
+        const beat = window.setInterval(() => { if (document.visibilityState === "visible") sendHeight(); }, 1000);
+
         return () => {
             window.removeEventListener("resize", sendHeight);
             mo.disconnect();
+            window.clearInterval(beat);
         };
     }, []);
 

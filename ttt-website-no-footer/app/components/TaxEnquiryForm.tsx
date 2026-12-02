@@ -9,9 +9,10 @@ import {
     CheckCircle2, X, Tag, Info, Share2, Phone, Check, Send,
 } from 'lucide-react';
 import LoeTermsContent from './LoeTermsContent';
+import IndustryPicker from './IndustryPicker';
 import { getBrandAssociates, getIndustries, submitTaxEnquiry } from '../actions';
 import { notifyOnboardingSubmitted, notifyTaxFormOpen } from '@/app/lib/embed-events';
-import { check, HELP_WITH, INCOME_NOT_SURE, INCOME_OTHER, INCOME_TYPES, SERVICES, type TaxEnquiryInput } from '@/app/lib/tax-enquiry';
+import { check, COMMON_INDUSTRIES, HELP_WITH, INCOME_NOT_SURE, INCOME_OTHER, INCOME_TYPES, SERVICES, type TaxEnquiryInput } from '@/app/lib/tax-enquiry';
 
 const STEPS = ['Your details', 'Your income', 'Service', 'About you', 'Confirm'] as const;
 const field = 'block w-full pl-10 pr-3 py-2.5 border rounded-lg focus:ring-2 focus:ring-[#0077BB] focus:border-[#0077BB] focus:outline-none transition-colors bg-slate-50 focus:bg-white text-slate-900 placeholder-slate-400 sm:text-sm shadow-sm';
@@ -30,6 +31,7 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
     const [d, setD] = useState<TaxEnquiryInput>(EMPTY);
     const [err, setErr] = useState<Errors>({});
     const [industries, setIndustries] = useState<{ id: string; name: string }[]>([]);
+    const [otherBox, setOtherBox] = useState(false);
     const [marketer, setMarketer] = useState<{ slug: string; displayName: string } | null>(null);
     const [referralFromLink, setReferralFromLink] = useState(false);
     const [terms, setTerms] = useState(false);
@@ -133,6 +135,17 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
         } finally { setBusy(false); }
     };
 
+    // Dataverse's industries when the site can read them, else the form's own copy (the server matches the name back).
+    const industryNames = (industries.length ? industries.map(i => i.name) : [...COMMON_INDUSTRIES]).filter(n => !/^other$/i.test(n));
+    const industryLabel = otherBox ? 'Other' : d.industryId === 'other' ? d.otherIndustry : industries.find(i => i.id === d.industryId)?.name ?? '';
+    const pickIndustry = (name: string | null) => {
+        setErr(e => ({ ...e, otherIndustry: undefined }));
+        setOtherBox(name === 'Other');
+        if (name === null || name === 'Other') { setD(x => ({ ...x, industryId: name ? 'other' : '', otherIndustry: '' })); return; }
+        const hit = industries.find(i => i.name === name);
+        setD(x => (hit ? { ...x, industryId: hit.id, otherIndustry: '' } : { ...x, industryId: 'other', otherIndustry: name }));
+    };
+
     const toggleIncome = (v: number) => {
         let list = d.incomeTypes.includes(v) ? d.incomeTypes.filter(x => x !== v) : [...d.incomeTypes, v];
         // "Not sure" stands alone: ticking it clears the others, and ticking another clears it.
@@ -145,7 +158,7 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
     if (done) return <ThankYou email={d.email} topRef={top} />;
 
     return (
-        <div ref={top} className="tax-enquiry bg-white font-sans text-slate-900 max-w-3xl mx-auto px-1 sm:px-4 lg:px-8 py-2 sm:py-4 w-full scroll-mt-4">
+        <div ref={top} className="tax-enquiry relative bg-white font-sans text-slate-900 max-w-3xl mx-auto px-1 sm:px-4 lg:px-8 py-2 sm:py-4 w-full scroll-mt-4">
             {/* globals.css draws a 3px-offset outline on every :focus-visible; on these boxes it sat outside the blue
                 focus ring as a second border (Daniel, 2 Dec 2026). Tailwind's utilities sit in a layer and cannot
                 override it, so this plain rule turns it off for the form's own fields only. */}
@@ -220,14 +233,9 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
                                 <input id="company" {...bad(err.company)} className={cls(err.company)} value={d.company} maxLength={80} placeholder="e.g. Mokoena Consulting (Pty) Ltd" onChange={e => set('company', e.target.value)} onBlur={() => show('company', check.company(d.company))} />
                             </Field>
                             <Field wide label="Industry" id="industry" icon={Building2}>
-                                <select id="industry" className={`${cls()} appearance-none pr-9 bg-[url('data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2024%2024%22%20fill=%22none%22%20stroke=%22%2364748b%22%20stroke-width=%222%22%3E%3Cpath%20d=%22M6%209l6%206%206-6%22/%3E%3C/svg%3E')] bg-no-repeat bg-[length:18px] bg-[position:right_10px_center]`}
-                                    value={d.industryId} onChange={e => set('industryId', e.target.value)}>
-                                    <option value="">Select your industry</option>
-                                    {industries.filter(i => !/^other$/i.test(i.name)).map(i => <option key={i.id} value={i.id}>{i.name}</option>)}
-                                    <option value="other">Other</option>
-                                </select>
+                                <IndustryPicker id="industry" className={cls()} options={industryNames} value={industryLabel} onPick={pickIndustry} />
                             </Field>
-                            {d.industryId === 'other' && <Field wide label="Your industry" id="otherIndustry" icon={MessageSquare} error={err.otherIndustry}>
+                            {otherBox && <Field wide label="Your industry" id="otherIndustry" icon={MessageSquare} error={err.otherIndustry}>
                                 <input id="otherIndustry" {...bad(err.otherIndustry)} className={cls(err.otherIndustry)} value={d.otherIndustry} maxLength={60} placeholder="Type your industry" onChange={e => set('otherIndustry', e.target.value)} onBlur={() => show('otherIndustry', check.otherText(d.otherIndustry, 'your industry'))} />
                             </Field>}
                         </div>
@@ -275,8 +283,8 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
                             className="px-6 py-2.5 bg-[#E8872E] hover:bg-[#d4771f] disabled:opacity-70 text-white font-semibold rounded-full shadow-lg shadow-orange-900/20 transition-all flex items-center gap-2 min-h-[44px]">
                             <Send size={17} />{busy ? 'Submitting...' : 'Submit enquiry'}</button>}
                 </div>
-                {terms && <TermsPopup onClose={() => setTerms(false)} onAgree={() => { set('acceptedTerms', true); setTerms(false); }} />}
             </div>
+            {terms && <TermsPopup onClose={() => setTerms(false)} onAgree={() => { set('acceptedTerms', true); setTerms(false); }} />}
         </div>
     );
 }
@@ -334,7 +342,7 @@ function Stepper({ step, onGo }: { step: number; onGo: (n: number) => void }) {
     );
 }
 
-/** The full Letter of Engagement and Standard Terms and Conditions. It covers the card at the card's own size and
+/** The full Letter of Engagement and Standard Terms and Conditions. It covers the whole form (step bar and card) and
  *  scrolls inside, so the WordPress frame, and the page, keep their height (Daniel, 2 Dec 2026). */
 function TermsPopup({ onClose, onAgree }: { onClose: () => void; onAgree: () => void }) {
     const box = useRef<HTMLDivElement>(null);
@@ -347,7 +355,7 @@ function TermsPopup({ onClose, onAgree }: { onClose: () => void; onAgree: () => 
         return () => { window.removeEventListener('keydown', esc); was?.focus?.({ preventScroll: true }); };
     }, [onClose]);
     return (
-        <div className="absolute inset-0 z-20 bg-white flex">
+        <div className="absolute inset-0 z-40 bg-white flex rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
             <div ref={box} role="dialog" aria-modal="true" aria-label="Terms and Conditions" className="w-full flex flex-col min-h-0">
                 <div className="flex justify-between items-center pl-6 pr-3 py-3 border-b border-slate-200 font-bold text-slate-800">
                     <span>Terms &amp; Conditions</span>
