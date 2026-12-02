@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import ClientOnboardingForm from "@/app/components/ClientOnboardingForm";
 import ServiceSelection from "@/app/components/ServiceSelection";
 import SimpleOnboardingForm from "@/app/components/SimpleOnboardingForm";
+import TaxEnquiryForm from "@/app/components/TaxEnquiryForm";
 
 export default function OnboardingPage({ hideHeader }: { hideHeader?: boolean } = {}) {
   const [selectedService, setSelectedService] = useState<string | null>(null);
@@ -38,7 +39,12 @@ export default function OnboardingPage({ hideHeader }: { hideHeader?: boolean } 
         <ClientOnboardingForm onBack={handleBack} />
       )}
 
-      {selectedService && selectedService !== "accounting" && (
+      {/* TTTFG-5925: Tax has its own five-step enquiry; Insurance and Advisory keep the simple form. */}
+      {selectedService === "tax" && (
+        <TaxEnquiryForm onBack={handleBack} />
+      )}
+
+      {selectedService && selectedService !== "accounting" && selectedService !== "tax" && (
         <SimpleOnboardingForm serviceType={selectedService} onBack={handleBack} />
       )}
     </div>

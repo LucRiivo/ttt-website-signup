@@ -24,6 +24,8 @@ export interface SignatureMetadata {
     phone: string;
     physicalAddress: string;
     industry: string;
+    /** TTTFG-5925: how the client accepted when there is no drawn signature, e.g. the Tax enquiry's "I agree" tick. */
+    acceptanceMethod?: string;
 }
 
 const PAGE1_COORDS = {
@@ -169,6 +171,7 @@ export async function buildSignedLoePdf(
     };
 
     drawRow("Signatory:", metadata.fullName);
+    if (metadata.acceptanceMethod) drawRow("Accepted by:", metadata.acceptanceMethod);
     drawRow("ID number:", metadata.idNumber);
     drawRow("Income tax number:", metadata.taxNumber);
     drawRow("Bank name:", metadata.bankName || "Not provided");
@@ -196,8 +199,9 @@ export async function buildSignedLoePdf(
     });
     cursorY -= 18;
 
-    const ack =
-        "The signatory confirms that the preceding Letter of Engagement and Standard Terms and Conditions were displayed on-screen prior to signature, that the contents have been read and understood, and that this electronic signature is intended to have the same legal effect as a handwritten signature.";
+    const ack = metadata.acceptanceMethod
+        ? "The signatory confirms that the preceding Letter of Engagement and Standard Terms and Conditions were available on-screen before acceptance, that the contents have been read and understood, and that ticking \"I agree\" is intended to have the same legal effect as a handwritten signature."
+        : "The signatory confirms that the preceding Letter of Engagement and Standard Terms and Conditions were displayed on-screen prior to signature, that the contents have been read and understood, and that this electronic signature is intended to have the same legal effect as a handwritten signature.";
     for (const line of wrapText(ack, helvetica, 10, width - margin * 2)) {
         page.drawText(line, {
             x: margin,
@@ -323,7 +327,7 @@ function fillLoeFormFields(
         [LOE_FIELD_NAMES.accountName, metadata.accountName],
         [LOE_FIELD_NAMES.accountTypeNumber, accountTypeNumber],
         [LOE_FIELD_NAMES.branchCode, metadata.branchCode],
-        [LOE_FIELD_NAMES.signedAt, "Signed online via TTT signing portal"],
+        [LOE_FIELD_NAMES.signedAt, metadata.acceptanceMethod ? "Accepted online via the TTT website" : "Signed online via TTT signing portal"],
         [LOE_FIELD_NAMES.clientName, metadata.fullName],
     ];
 
@@ -422,7 +426,7 @@ function fillLoePage1(
 
     // Acceptance / signature block
     const signedDate = new Date(metadata.signedAtIso);
-    draw("Signed online via TTT signing portal", PAGE1_COORDS.sign.signedAt.x, PAGE1_COORDS.sign.signedAt.y);
+    draw(metadata.acceptanceMethod ? "Accepted online via the TTT website" : "Signed online via TTT signing portal", PAGE1_COORDS.sign.signedAt.x, PAGE1_COORDS.sign.signedAt.y);
     draw(String(signedDate.getUTCDate()), PAGE1_COORDS.sign.day.x, PAGE1_COORDS.sign.day.y);
     draw(MONTH_NAMES[signedDate.getUTCMonth()], PAGE1_COORDS.sign.month.x, PAGE1_COORDS.sign.month.y);
     draw(String(signedDate.getUTCFullYear()).slice(-2), PAGE1_COORDS.sign.year.x, PAGE1_COORDS.sign.year.y);

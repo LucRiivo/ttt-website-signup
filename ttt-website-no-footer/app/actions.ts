@@ -18,6 +18,7 @@ import {
     type SignatureMetadata,
 } from "./lib/loe-pdf";
 import { LOE_DOCUMENT_VERSION } from "./components/LoeTermsContent";
+import { firstProblem, HELP_WITH, INCOME_OTHER, INCOME_TYPES, sourceCodesFor, type TaxEnquiryInput } from "./lib/tax-enquiry";
 
 export async function getIndustries() {
     try {
@@ -309,7 +310,14 @@ interface FormSubmitData {
 }
 
 
-export async function submitTargetData(data: FormSubmitData, serviceType: string, options?: { sendEmails?: boolean; existingLeadId?: string }) {
+export async function submitTargetData(data: FormSubmitData, serviceType: string, options?: {
+    sendEmails?: boolean;
+    existingLeadId?: string;
+    /** TTTFG-5925: the Tax enquiry's own columns, written with the lead. Unset for every other form. */
+    extraLeadFields?: Record<string, unknown>;
+    /** TTTFG-5925: the Tax enquiry's T&Cs tick is the signed LoE, so no separate signing link is made. */
+    skipLoeLink?: boolean;
+}) {
     console.log(`Submitting data for service: ${serviceType}`);
 
     if (!options?.existingLeadId && data.email) {
@@ -514,6 +522,8 @@ export async function submitTargetData(data: FormSubmitData, serviceType: string
         }
     }
 
+    if (options?.extraLeadFields) Object.assign(leadData, options.extraLeadFields);
+
     try {
         if (!process.env.DYNAMICS_CLIENT_ID) {
             console.warn("Dynamics credentials not found. simulating success.");
@@ -576,7 +586,7 @@ export async function submitTargetData(data: FormSubmitData, serviceType: string
         }
 
         let loeToken: string | null = null;
-        if (dynamicsId && st === 'tax' && process.env.LOE_SIGNING_SECRET) {
+        if (dynamicsId && st === 'tax' && !options?.skipLoeLink && process.env.LOE_SIGNING_SECRET) {
             try {
                 loeToken = mintLoeToken(dynamicsId);
             } catch (tokenError) {
@@ -866,4 +876,143 @@ export async function signLoE(input: SignLoeInput): Promise<SignLoeResult> {
     }
 
     return { success: true, reference: referenceId };
+}
+
+// ---- The website Tax enquiry (TTTFG-5925, Daniel, 2 Dec 2026) ---------------------------------------------------------
+// Five steps; ticking "I agree to TTT Financial Group's Terms & Conditions" is the signed Letter of Engagement, recorded
+// on the lead the way signLoE records a drawn signature (the same columns, the PDF in riivo_signedletterofengagement and
+// as a note, the bot told, the client sent a copy), without a drawn signature and without bank details. The lead itself
+// is made by submitTargetData, so the duplicate check, referral codes, the business associate's magic link and the owner
+// all work as on the old Tax form.
+type TaxEnquiryResult = { success: true; simulated?: boolean } | { success: false; duplicate?: 'own-code' | 'generic'; error?: string };
+
+export async function submitTaxEnquiry(input: TaxEnquiryInput): Promise<TaxEnquiryResult> {
+    const problem = firstProblem(input);
+    if (problem) return { success: false, error: problem };
+
+    const firstName = input.firstName.trim(), surname = input.surname.trim(), fullName = `${firstName} ${surname}`;
+    const incomeLabels = INCOME_TYPES.filter(t => input.incomeTypes.includes(t.value)).map(t => (t.value === INCOME_OTHER && input.otherIncome.trim() ? `Other: ${input.otherIncome.trim()}` : t.label));
+    const helpLabel = HELP_WITH.find(h => h.value === input.helpWith)?.label ?? '';
+    const industryId = GUID_RE.test(input.industryId) ? input.industryId : '';
+    // The team email and My Day read the lead's notes ("Message: ..."), so the answers are written there too.
+    const message = [
+        input.notes.trim(),
+        `Income: ${incomeLabels.join(', ')}`,
+        `Service: ${input.service}`,
+        `Help with: ${helpLabel}`,
+        input.taxNumber ? `Tax number: ${input.taxNumber}` : '',
+        input.jobTitle.trim() ? `Job title: ${input.jobTitle.trim()}` : '',
+        input.company.trim() ? `Company: ${input.company.trim()}` : '',
+        input.industryId === 'other' ? `Industry: ${input.otherIndustry.trim()}` : '',
+    ].filter(Boolean).join('\n');
+    const codes = sourceCodesFor(input.incomeTypes);
+
+    const result = await submitTargetData({
+        clientType: 0,
+        name: fullName,
+        email: input.email.trim(),
+        phone: input.mobile,
+        idNumber: input.idNumber,
+        industry: industryId || undefined,
+        message,
+        referralCode: input.referralCode.trim() || undefined,
+        referralSource: input.referralSource.trim() || undefined,
+        marketerSlug: input.marketerSlug.trim() || undefined,
+    }, 'tax', {
+        sendEmails: false,
+        skipLoeLink: true,
+        extraLeadFields: {
+            ttt_firstname: firstName,
+            ttt_lastname: surname,
+            riivo_incometaxnumber: input.taxNumber || null,
+            riivo_incometypes: input.incomeTypes.join(','),
+            riivo_sourcecode: codes.length ? codes.join(',') : null,
+            riivo_requestedservice: input.service,
+            riivo_helpwith: input.helpWith,
+            riivo_jobtitle: input.jobTitle.trim() || null,
+            riivo_companyname: input.company.trim() || null,
+            riivo_otherindustry: input.industryId === 'other' ? input.otherIndustry.trim() : null,
+            riivo_emailoptin: input.marketingOptIn,
+        },
+    });
+    if ('duplicate' in result && result.duplicate) return { success: false, duplicate: result.duplicate };
+    if ('simulated' in result && result.simulated) {
+        console.warn('[Tax enquiry] Dynamics not configured: nothing saved, no emails sent.', { name: fullName, incomeTypes: input.incomeTypes, sourceCodes: codes, service: input.service });
+        return { success: true, simulated: true };
+    }
+    const leadId = 'dynamicsId' in result ? result.dynamicsId : null;
+    if (!leadId) return { success: false, error: 'Your enquiry was not saved. Please try again.' };
+
+    // The Terms & Conditions acceptance: the signed LoE.
+    const signedAt = new Date();
+    const signedAtIso = signedAt.toISOString();
+    const signedAtDisplay = signedAt.toLocaleString('en-ZA', { timeZone: 'Africa/Johannesburg', dateStyle: 'long', timeStyle: 'short' });
+    const referenceId = buildReferenceId(leadId, signedAt);
+    let ipAddress = '';
+    try { const h = await headers(); ipAddress = (h.get('x-forwarded-for') || '').split(',')[0].trim() || h.get('x-real-ip') || ''; } catch { ipAddress = ''; }
+    let industryName = input.industryId === 'other' ? input.otherIndustry.trim() : '';
+    if (industryId) { try { industryName = (await getIndustries()).find((i: { id: string; name: string }) => i.id === industryId)?.name || ''; } catch { /* the PDF shows no industry */ } }
+
+    const metadata: SignatureMetadata = {
+        fullName, leadId, referenceId, signedAtIso, signedAtDisplay, ipAddress, userAgent: input.userAgent || '',
+        documentVersion: LOE_DOCUMENT_VERSION, optOutMarketing: !input.marketingOptIn,
+        idNumber: input.idNumber, taxNumber: input.taxNumber, bankName: '', accountName: '', accountType: '', accountNumber: '', branchCode: '',
+        email: input.email.trim(), phone: input.mobile, physicalAddress: '', industry: industryName,
+        acceptanceMethod: 'Ticked "I agree to TTT Financial Group\'s Terms & Conditions" on the website Tax enquiry',
+    };
+    const signedFilename = `TTT-LoE-Accepted-${signedAtIso.slice(0, 10)}-${leadId.slice(0, 8)}.pdf`;
+    let signedPdfBase64 = '';
+    try {
+        signedPdfBase64 = Buffer.from(await buildSignedLoePdf(await loadLoeSourceBytes(), '', metadata)).toString('base64');
+    } catch (err) {
+        // The lead is in; without the PDF the LoE columns still record the acceptance and a consultant can follow up.
+        console.error('[Tax enquiry] Failed to build the accepted LoE PDF:', err);
+    }
+    if (signedPdfBase64) {
+        try {
+            await createRecord('annotations', {
+                subject: 'Signed Letter of Engagement (Terms & Conditions accepted)',
+                filename: signedFilename,
+                documentbody: signedPdfBase64,
+                mimetype: 'application/pdf',
+                isdocument: true,
+                notetext: `Reference: ${referenceId}\nAccepted by: ${fullName}\nAccepted at: ${signedAtIso}\nHow: ticked "I agree" on the website Tax enquiry\nDocument version: ${LOE_DOCUMENT_VERSION}\nIP: ${ipAddress || 'n/a'}\nMarketing emails: ${input.marketingOptIn ? 'yes' : 'no'}`,
+                'objectid_new_lead@odata.bind': `/new_leads(${leadId})`,
+            });
+        } catch (err) { console.error('[Tax enquiry] Failed to save the accepted LoE note:', err); }
+    }
+    try {
+        await updateRecord('new_leads', leadId, {
+            riivo_loesigned: true,
+            riivo_loesignedat: signedAtIso,
+            riivo_loesubmitted: true,
+            riivo_loesubmissiondate: signedAtIso,
+            riivo_loereceived: true,
+            riivo_loe_signedname: fullName,
+            // My Day reads "T&Cs <version> / <reference>" as a website T&Cs acceptance (LeadRules.tcVersion).
+            riivo_loereference: `T&Cs ${LOE_DOCUMENT_VERSION} / ${referenceId}`,
+            riivo_loemarketingouput: !input.marketingOptIn,
+        });
+    } catch (err) { console.error('[Tax enquiry] Failed to record the T&Cs acceptance on the lead:', err); }
+    if (signedPdfBase64) {
+        try { await uploadFileColumn('new_leads', leadId, 'riivo_signedletterofengagement', new Uint8Array(Buffer.from(signedPdfBase64, 'base64')), signedFilename); }
+        catch (err) { console.warn('[Tax enquiry] Failed to upload the accepted LoE to riivo_signedletterofengagement (the note has it):', err); }
+    }
+    after(() => notifyBotLoeSigned(leadId));
+
+    // Emails: the team's new-lead email with every answer, then the client's copy of what they accepted (the same email
+    // a drawn signature sends, which also tells the team the LoE is in). No separate thank-you or signing link.
+    const crmBaseUrl = process.env.DYNAMICS_RESOURCE_URL?.replace(/\/$/, '') || '';
+    const crmLink = crmBaseUrl ? `${crmBaseUrl}/main.aspx?pagetype=entityrecord&etn=new_lead&id=${leadId}` : '';
+    let marketerEmail: string | null = null;
+    if (input.marketerSlug.trim()) { try { marketerEmail = (await resolveMarketer(input.marketerSlug))?.email ?? null; } catch { marketerEmail = null; } }
+    try {
+        await sendTeamNotificationEmail({ name: fullName, email: input.email.trim(), phone: input.mobile, clientType: 0, industryName: industryName || undefined, message }, 'tax', leadId, marketerEmail);
+    } catch (err) { console.error('[Tax enquiry] Team email failed:', err); }
+    if (signedPdfBase64) {
+        try {
+            await sendSignedLoeEmails({ clientEmail: input.email.trim(), clientName: fullName, referenceId, signedAtDisplay, signedPdfBase64, signedPdfFilename: signedFilename, crmLink, teamRecipientOverride: marketerEmail });
+        } catch (err) { console.error('[Tax enquiry] Accepted LoE emails failed:', err); }
+    }
+    return { success: true };
 }
