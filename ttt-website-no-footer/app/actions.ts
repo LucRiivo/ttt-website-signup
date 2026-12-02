@@ -892,14 +892,14 @@ export async function submitTaxEnquiry(input: TaxEnquiryInput): Promise<TaxEnqui
 
     const firstName = input.firstName.trim(), surname = input.surname.trim(), fullName = `${firstName} ${surname}`;
     const incomeLabels = INCOME_TYPES.filter(t => input.incomeTypes.includes(t.value)).map(t => (t.value === INCOME_OTHER && input.otherIncome.trim() ? `Other: ${input.otherIncome.trim()}` : t.label));
-    const helpLabel = HELP_WITH.find(h => h.value === input.helpWith)?.label ?? '';
+    const helpLabels = HELP_WITH.filter(h => input.helpWith.includes(h.value)).map(h => h.label);
     const industryId = GUID_RE.test(input.industryId) ? input.industryId : '';
     // The team email and My Day read the lead's notes ("Message: ..."), so the answers are written there too.
     const message = [
         input.notes.trim(),
         `Income: ${incomeLabels.join(', ')}`,
-        `Service: ${input.service}`,
-        `Help with: ${helpLabel}`,
+        `Service: ${input.services.join(', ')}`,
+        `Help with: ${helpLabels.join(', ')}`,
         input.taxNumber ? `Tax number: ${input.taxNumber}` : '',
         input.jobTitle.trim() ? `Job title: ${input.jobTitle.trim()}` : '',
         input.company.trim() ? `Company: ${input.company.trim()}` : '',
@@ -927,8 +927,9 @@ export async function submitTaxEnquiry(input: TaxEnquiryInput): Promise<TaxEnqui
             riivo_incometaxnumber: input.taxNumber || null,
             riivo_incometypes: input.incomeTypes.join(','),
             riivo_sourcecode: codes.length ? codes.join(',') : null,
-            riivo_requestedservice: input.service,
-            riivo_helpwith: input.helpWith,
+            riivo_requestedservice: input.services.join('; '),
+            // Multi-select choice: Dataverse takes the values as one comma-separated string.
+            riivo_helpwith: input.helpWith.join(','),
             riivo_jobtitle: input.jobTitle.trim() || null,
             riivo_companyname: input.company.trim() || null,
             riivo_otherindustry: input.industryId === 'other' ? input.otherIndustry.trim() : null,
@@ -937,7 +938,7 @@ export async function submitTaxEnquiry(input: TaxEnquiryInput): Promise<TaxEnqui
     });
     if ('duplicate' in result && result.duplicate) return { success: false, duplicate: result.duplicate };
     if ('simulated' in result && result.simulated) {
-        console.warn('[Tax enquiry] Dynamics not configured: nothing saved, no emails sent.', { name: fullName, incomeTypes: input.incomeTypes, sourceCodes: codes, service: input.service });
+        console.warn('[Tax enquiry] Dynamics not configured: nothing saved, no emails sent.', { name: fullName, incomeTypes: input.incomeTypes, sourceCodes: codes, services: input.services });
         return { success: true, simulated: true };
     }
     const leadId = 'dynamicsId' in result ? result.dynamicsId : null;

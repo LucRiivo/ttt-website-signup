@@ -23,7 +23,7 @@ export const HELP_WITH = [
     { value: 463630003, label: 'Unsure' },
 ] as const;
 
-/** Saved as text in new_lead.riivo_requestedservice. */
+/** Saved as text in new_lead.riivo_requestedservice, several joined with "; ". */
 export const SERVICES = [
     'Personal income tax return',
     'Provisional tax assistance',
@@ -53,8 +53,8 @@ export function sourceCodesFor(incomeTypes: number[]): number[] {
 // ---- Checks (the same on screen and on the server) ------------------------------------------------------------------
 const L = 'A-Za-zÀ-ÖØ-öø-ÿ';
 const NAME_RE = new RegExp(`^[${L}]+(?:[ '’-][${L}]+)*$`);
-const JOB_RE = new RegExp(`^[${L}][ ${L}.,&()'’/-]*$`);
-const COMPANY_RE = new RegExp(`^[${L}0-9][ ${L}0-9.,&()'’/-]*$`);
+/** Job title and company name: letters, numbers and punctuation; only < > and control characters are refused. */
+const FREE_TEXT_RE = /^[^<>\u0000-\u001f]+$/;
 const WORDS_RE = new RegExp(`^[${L}][ ${L},&'’/-]*$`);
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -78,8 +78,8 @@ export const check = {
     idNumber: (v: string) => (!v ? 'Enter your SA ID number.' : !/^\d+$/.test(v) ? 'ID number can only contain digits.' : v.length !== 13 ? `ID number must be exactly 13 digits (${v.length} entered).` : !validSaId(v) ? 'This is not a valid SA ID number. Please check it.' : ''),
     taxNumber: (v: string) => (!v ? '' : !/^\d+$/.test(v) ? 'Tax number can only contain digits.' : v.length !== 10 ? `A SARS tax number is exactly 10 digits (${v.length} entered).` : !/^[01239]/.test(v) ? 'A SARS tax number starts with 0, 1, 2, 3 or 9.' : ''),
     otherText: (v: string, what: string) => (!v.trim() ? `Tell us ${what}.` : !WORDS_RE.test(v.trim()) ? 'Use letters only for this answer.' : ''),
-    jobTitle: (v: string) => (!v.trim() ? '' : !JOB_RE.test(v.trim()) ? "Job title can only contain letters (and . , & ( ) ' / -)." : ''),
-    company: (v: string) => (!v.trim() ? '' : !COMPANY_RE.test(v.trim()) ? 'Company name has a character that is not allowed.' : ''),
+    jobTitle: (v: string) => (!v.trim() ? '' : !FREE_TEXT_RE.test(v.trim()) ? 'Job title cannot contain < or >.' : ''),
+    company: (v: string) => (!v.trim() ? '' : !FREE_TEXT_RE.test(v.trim()) ? 'Company name cannot contain < or >.' : ''),
 };
 
 /** What the form sends to the submit action. */
@@ -92,8 +92,8 @@ export interface TaxEnquiryInput {
     taxNumber: string;
     incomeTypes: number[];
     otherIncome: string;
-    service: string;
-    helpWith: number | null;
+    services: string[];
+    helpWith: number[];
     industryId: string;
     otherIndustry: string;
     jobTitle: string;
@@ -113,8 +113,8 @@ export function firstProblem(x: TaxEnquiryInput): string {
         check.firstName(x.firstName), check.surname(x.surname), check.mobile(x.mobile), check.email(x.email), check.idNumber(x.idNumber), check.taxNumber(x.taxNumber),
         x.incomeTypes.length ? '' : 'Tick at least one type of income.',
         x.incomeTypes.includes(INCOME_OTHER) ? check.otherText(x.otherIncome, 'what other income you receive') : '',
-        (SERVICES as readonly string[]).includes(x.service) ? '' : 'Choose the service you need.',
-        HELP_WITH.some(h => h.value === x.helpWith) ? '' : 'Choose what you would like help with.',
+        x.services.length && x.services.every(v => (SERVICES as readonly string[]).includes(v)) ? '' : 'Choose at least one service.',
+        x.helpWith.length && x.helpWith.every(v => HELP_WITH.some(h => h.value === v)) ? '' : 'Choose at least one thing you would like help with.',
         x.industryId === 'other' ? check.otherText(x.otherIndustry, 'your industry') : '',
         check.jobTitle(x.jobTitle), check.company(x.company),
         x.notes.length > 500 ? 'Keep the additional information under 500 characters.' : '',

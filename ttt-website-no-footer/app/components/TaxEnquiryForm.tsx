@@ -21,7 +21,7 @@ type Errors = Partial<Record<string, string>>;
 
 const EMPTY: TaxEnquiryInput = {
     firstName: '', surname: '', mobile: '', email: '', idNumber: '', taxNumber: '',
-    incomeTypes: [], otherIncome: '', service: '', helpWith: null, industryId: '', otherIndustry: '', jobTitle: '', company: '',
+    incomeTypes: [], otherIncome: '', services: [], helpWith: [], industryId: '', otherIndustry: '', jobTitle: '', company: '',
     notes: '', acceptedTerms: false, marketingOptIn: false, referralCode: '', referralSource: '', marketerSlug: '',
 };
 
@@ -81,19 +81,31 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
             show('email', check.email(d.email)), show('idNumber', check.idNumber(d.idNumber)), show('taxNumber', check.taxNumber(d.taxNumber))].every(Boolean);
         if (n === 1) return [show('incomeTypes', d.incomeTypes.length ? '' : 'Tick at least one type of income.'),
             show('otherIncome', d.incomeTypes.includes(INCOME_OTHER) ? check.otherText(d.otherIncome, 'what other income you receive') : '')].every(Boolean);
-        if (n === 2) return [show('service', d.service ? '' : 'Choose the service you need.'), show('helpWith', d.helpWith != null ? '' : 'Choose what you would like help with.')].every(Boolean);
+        if (n === 2) return [show('services', d.services.length ? '' : 'Choose at least one service.'), show('helpWith', d.helpWith.length ? '' : 'Choose at least one thing you would like help with.')].every(Boolean);
         if (n === 3) return [show('otherIndustry', d.industryId === 'other' ? check.otherText(d.otherIndustry, 'your industry') : ''),
             show('jobTitle', check.jobTitle(d.jobTitle)), show('company', check.company(d.company))].every(Boolean);
         return show('acceptedTerms', d.acceptedTerms ? '' : 'Tick this box to accept the Terms & Conditions.');
     };
     const scrollUp = () => top.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    const go = (n: number) => { setStep(n); setFailed(''); scrollUp(); };
+    /** Next, Back and the step bar never move the page (Daniel, 2 Dec 2026). Only when the top of the form is out of
+     *  sight (a phone, after Next at the bottom of a long step) does it come back into view. Inside the WordPress iframe
+     *  the observer still sees the visitor's window, so this works there too. */
+    const revealTop = () => {
+        const el = top.current;
+        if (!el || typeof IntersectionObserver === 'undefined') return;
+        const io = new IntersectionObserver(([e]) => {
+            io.disconnect();
+            if (!e.isIntersecting || e.intersectionRect.top > e.boundingClientRect.top + 2) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+        io.observe(el);
+    };
+    const go = (n: number) => { setStep(n); setFailed(''); revealTop(); };
     /** After a failed Next or Submit: the first answer with a problem comes into view (on a phone the Next button is far
      *  below it) and takes the focus, so the visitor sees what to fix. */
     const showFirstProblem = () => setTimeout(() => {
         const bad = top.current?.querySelector<HTMLElement>('[aria-invalid="true"], [role="alert"]');
         if (!bad) return;
-        bad.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        bad.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         const input = bad.matches('input, textarea, select') ? bad : bad.closest('div')?.querySelector<HTMLElement>('input, textarea, select');
         input?.focus({ preventScroll: true });
     }, 60);
@@ -139,7 +151,7 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
                 override it, so this plain rule turns it off for the form's own fields only. */}
             <style>{`.tax-enquiry input:not([type=checkbox]):not([type=radio]):focus-visible,.tax-enquiry textarea:focus-visible,.tax-enquiry select:focus-visible{outline:none}`}</style>
             <Stepper step={step} onGo={jump} />
-            <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div className="relative bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
                 <div className="h-1 bg-slate-200"><div className="h-full bg-[#0077BB] transition-all duration-300" style={{ width: `${(step + 1) * 20}%` }} /></div>
                 <div className="p-5 sm:p-7 sm:min-h-[490px]">
                     <p className="text-xs font-bold tracking-wider uppercase text-slate-500"><span className="text-[#0077BB]">Step {step + 1}</span> of 5</p>
@@ -185,14 +197,14 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
 
                     {step === 2 && <>
                         <Title icon={Briefcase}>Service required</Title>
-                        <Lead>What service do you need? <Req /></Lead>
-                        <div role="radiogroup" aria-label="Service required" className="grid sm:grid-cols-2 gap-2">
-                            {SERVICES.map(s => <Choice key={s} type="radio" name="service" checked={d.service === s} onChange={() => set('service', s)}>{s}</Choice>)}
+                        <Lead>What service do you need? <Req /> <span className="text-slate-500 font-normal">Tick all that apply.</span></Lead>
+                        <div role="group" aria-label="Service required" className="grid sm:grid-cols-2 gap-2">
+                            {SERVICES.map(s => <Choice key={s} type="checkbox" name="service" checked={d.services.includes(s)} onChange={() => set('services', toggle(d.services, s))}>{s}</Choice>)}
                         </div>
-                        <Err msg={err.service} />
-                        <p className="text-[0.95rem] font-medium text-slate-800 mt-5 mb-2.5">What would you like help with? <Req /></p>
-                        <div role="radiogroup" aria-label="What would you like help with" className="grid grid-cols-2 gap-2">
-                            {HELP_WITH.map(h => <Choice key={h.value} type="radio" name="helpWith" checked={d.helpWith === h.value} onChange={() => set('helpWith', h.value)}>{h.label}</Choice>)}
+                        <Err msg={err.services} />
+                        <p className="text-[0.95rem] font-medium text-slate-800 mt-5 mb-2.5">What would you like help with? <Req /> <span className="text-slate-500 font-normal">Tick all that apply.</span></p>
+                        <div role="group" aria-label="What would you like help with" className="grid grid-cols-2 gap-2">
+                            {HELP_WITH.map(h => <Choice key={h.value} type="checkbox" name="helpWith" checked={d.helpWith.includes(h.value)} onChange={() => set('helpWith', toggle(d.helpWith, h.value))}>{h.label}</Choice>)}
                         </div>
                         <Err msg={err.helpWith} />
                     </>}
@@ -201,6 +213,12 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
                         <Title icon={Briefcase}>About you</Title>
                         <Lead>A little background so your consultant is prepared before they call. <span className="text-slate-500">All optional.</span></Lead>
                         <div className="grid grid-cols-2 gap-x-3 sm:gap-x-4">
+                            <Field wide label="Job title" id="jobTitle" icon={User} error={err.jobTitle}>
+                                <input id="jobTitle" {...bad(err.jobTitle)} className={cls(err.jobTitle)} value={d.jobTitle} maxLength={60} placeholder="e.g. Sales manager" onChange={e => set('jobTitle', e.target.value)} onBlur={() => show('jobTitle', check.jobTitle(d.jobTitle))} />
+                            </Field>
+                            <Field wide label="Company name" id="company" icon={Building2} error={err.company}>
+                                <input id="company" {...bad(err.company)} className={cls(err.company)} value={d.company} maxLength={80} placeholder="e.g. Mokoena Consulting (Pty) Ltd" onChange={e => set('company', e.target.value)} onBlur={() => show('company', check.company(d.company))} />
+                            </Field>
                             <Field wide label="Industry" id="industry" icon={Building2}>
                                 <select id="industry" className={`${cls()} appearance-none pr-9 bg-[url('data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2024%2024%22%20fill=%22none%22%20stroke=%22%2364748b%22%20stroke-width=%222%22%3E%3Cpath%20d=%22M6%209l6%206%206-6%22/%3E%3C/svg%3E')] bg-no-repeat bg-[length:18px] bg-[position:right_10px_center]`}
                                     value={d.industryId} onChange={e => set('industryId', e.target.value)}>
@@ -212,12 +230,6 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
                             {d.industryId === 'other' && <Field wide label="Your industry" id="otherIndustry" icon={MessageSquare} error={err.otherIndustry}>
                                 <input id="otherIndustry" {...bad(err.otherIndustry)} className={cls(err.otherIndustry)} value={d.otherIndustry} maxLength={60} placeholder="Type your industry" onChange={e => set('otherIndustry', e.target.value)} onBlur={() => show('otherIndustry', check.otherText(d.otherIndustry, 'your industry'))} />
                             </Field>}
-                            <Field wide label="Job title" id="jobTitle" icon={User} hint="Letters only." error={err.jobTitle}>
-                                <input id="jobTitle" {...bad(err.jobTitle)} className={cls(err.jobTitle)} value={d.jobTitle} maxLength={60} placeholder="e.g. Sales manager" onChange={e => set('jobTitle', e.target.value)} onBlur={() => show('jobTitle', check.jobTitle(d.jobTitle))} />
-                            </Field>
-                            <Field wide label="Company name" id="company" icon={Building2} hint="Letters, numbers and ( ) & . , - ' only." error={err.company}>
-                                <input id="company" {...bad(err.company)} className={cls(err.company)} value={d.company} maxLength={80} placeholder="e.g. Mokoena Consulting (Pty) Ltd" onChange={e => set('company', e.target.value)} onBlur={() => show('company', check.company(d.company))} />
-                            </Field>
                         </div>
                     </>}
 
@@ -263,8 +275,8 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
                             className="px-6 py-2.5 bg-[#E8872E] hover:bg-[#d4771f] disabled:opacity-70 text-white font-semibold rounded-full shadow-lg shadow-orange-900/20 transition-all flex items-center gap-2 min-h-[44px]">
                             <Send size={17} />{busy ? 'Submitting...' : 'Submit enquiry'}</button>}
                 </div>
+                {terms && <TermsPopup onClose={() => setTerms(false)} onAgree={() => { set('acceptedTerms', true); setTerms(false); }} />}
             </div>
-            {terms && <TermsPopup onClose={() => setTerms(false)} onAgree={() => { set('acceptedTerms', true); setTerms(false); }} />}
         </div>
     );
 }
@@ -273,6 +285,7 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
 const cls = (error?: string) => `${field} ${error ? 'border-red-400' : 'border-slate-300'}`;
 /** The error state for screen readers and for showFirstProblem. */
 const bad = (error?: string) => (error ? { 'aria-invalid': true as const } : {});
+const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter(x => x !== v) : [...list, v]);
 const Req = () => <span className="text-red-500">*</span>;
 const Lead = ({ children }: { children: React.ReactNode }) => <p className="text-slate-600 text-[0.92rem] mb-4">{children}</p>;
 const Err = ({ msg }: { msg?: string }) => (msg ? <p role="alert" className="text-xs text-red-500 mt-1.5">{msg}</p> : null);
@@ -321,27 +334,26 @@ function Stepper({ step, onGo }: { step: number; onGo: (n: number) => void }) {
     );
 }
 
-/** The full Letter of Engagement and Standard Terms and Conditions. Inside the WordPress iframe the page is as tall as
- *  the form, so the pop-up opens at the top of the form and the page scrolls to it, instead of centring in the frame. */
+/** The full Letter of Engagement and Standard Terms and Conditions. It covers the card at the card's own size and
+ *  scrolls inside, so the WordPress frame, and the page, keep their height (Daniel, 2 Dec 2026). */
 function TermsPopup({ onClose, onAgree }: { onClose: () => void; onAgree: () => void }) {
     const box = useRef<HTMLDivElement>(null);
     const closeBtn = useRef<HTMLButtonElement>(null);
     useEffect(() => {
         const was = document.activeElement as HTMLElement | null;
-        box.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
         closeBtn.current?.focus({ preventScroll: true });
         const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
         window.addEventListener('keydown', esc);
         return () => { window.removeEventListener('keydown', esc); was?.focus?.({ preventScroll: true }); };
     }, [onClose]);
     return (
-        <div className="fixed inset-0 z-50 bg-slate-900/55 flex items-start justify-center p-3 sm:p-4" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
-            <div ref={box} role="dialog" aria-modal="true" aria-label="Terms and Conditions" className="bg-white rounded-2xl shadow-2xl w-full max-w-[820px] flex flex-col overflow-hidden mt-2 max-h-[min(86vh,820px)]">
+        <div className="absolute inset-0 z-20 bg-white flex">
+            <div ref={box} role="dialog" aria-modal="true" aria-label="Terms and Conditions" className="w-full flex flex-col min-h-0">
                 <div className="flex justify-between items-center pl-6 pr-3 py-3 border-b border-slate-200 font-bold text-slate-800">
                     <span>Terms &amp; Conditions</span>
                     <button ref={closeBtn} type="button" aria-label="Close" onClick={onClose} className="w-11 h-11 rounded-lg grid place-items-center text-slate-500 hover:bg-slate-100 hover:text-slate-800"><X size={22} /></button>
                 </div>
-                <div className="overflow-y-auto p-5 sm:p-7 bg-slate-50" tabIndex={0}><LoeTermsContent /></div>
+                <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-5 sm:p-7 bg-slate-50" tabIndex={0}><LoeTermsContent /></div>
                 <div className="px-5 sm:px-6 py-3.5 border-t border-slate-200 flex justify-end gap-3 bg-white">
                     <button type="button" onClick={onClose} className="px-4 py-2.5 text-slate-600 font-medium hover:text-slate-900 rounded-lg min-h-[44px]">Close</button>
                     <button type="button" onClick={onAgree} className="px-5 py-2.5 bg-[#0077BB] hover:bg-[#0066a1] text-white font-semibold rounded-lg min-h-[44px]">I agree</button>
