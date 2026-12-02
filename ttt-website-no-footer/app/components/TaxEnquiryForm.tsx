@@ -96,8 +96,16 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
         bad.scrollIntoView({ behavior: 'smooth', block: 'center' });
         const input = bad.matches('input, textarea, select') ? bad : bad.closest('div')?.querySelector<HTMLElement>('input, textarea, select');
         input?.focus({ preventScroll: true });
-    }, 0);
+    }, 60);
     const next = () => { if (stepOk(step)) go(step + 1); else showFirstProblem(); };
+    /** The step bar: back to any step freely; forward checks each step on the way and stops at the first one with a
+     *  problem, so a click on 5 lands on 5 only when 1 to 4 are complete (Daniel, 2 Dec 2026). */
+    const jump = (n: number) => {
+        if (n === step) return;
+        if (n < step) { go(n); return; }
+        for (let i = step; i < n; i++) if (!stepOk(i)) { if (i !== step) go(i); showFirstProblem(); return; }
+        go(n);
+    };
 
     const submit = async () => {
         if (!stepOk(4)) { showFirstProblem(); return; }
@@ -130,48 +138,42 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
                 focus ring as a second border (Daniel, 2 Dec 2026). Tailwind's utilities sit in a layer and cannot
                 override it, so this plain rule turns it off for the form's own fields only. */}
             <style>{`.tax-enquiry input:not([type=checkbox]):not([type=radio]):focus-visible,.tax-enquiry textarea:focus-visible,.tax-enquiry select:focus-visible{outline:none}`}</style>
-            <Stepper step={step} onGo={n => { if (n < step) go(n); }} />
+            <Stepper step={step} onGo={jump} />
             <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
                 <div className="h-1 bg-slate-200"><div className="h-full bg-[#0077BB] transition-all duration-300" style={{ width: `${(step + 1) * 20}%` }} /></div>
-                <div className="p-6 sm:p-8">
+                <div className="p-5 sm:p-7 sm:min-h-[490px]">
                     <p className="text-xs font-bold tracking-wider uppercase text-slate-500"><span className="text-[#0077BB]">Step {step + 1}</span> of 5</p>
 
                     {step === 0 && <>
                         <Title icon={User}>Your details</Title>
                         <Lead>So we can reach you and look up your SARS profile before we call.</Lead>
-                        <div className="grid sm:grid-cols-2 gap-x-4">
+                        <div className="grid grid-cols-2 gap-x-3 sm:gap-x-4">
                             <Field label="First name" required id="firstName" icon={User} hint="Letters only." error={err.firstName}>
                                 <input id="firstName" {...bad(err.firstName)} className={cls(err.firstName)} value={d.firstName} maxLength={50} autoComplete="given-name" onChange={letters('firstName', 'First name')} onBlur={() => show('firstName', check.firstName(d.firstName))} />
                             </Field>
                             <Field label="Surname" required id="surname" icon={User} hint="Letters only." error={err.surname}>
                                 <input id="surname" {...bad(err.surname)} className={cls(err.surname)} value={d.surname} maxLength={50} autoComplete="family-name" onChange={letters('surname', 'Surname')} onBlur={() => show('surname', check.surname(d.surname))} />
                             </Field>
-                            <Field label="Mobile number" required id="mobile" icon={Smartphone} hint="10 digits, numbers only." error={err.mobile}>
+                            <Field wide label="Mobile number" required id="mobile" icon={Smartphone} hint="10 digits." error={err.mobile}>
                                 <input id="mobile" {...bad(err.mobile)} className={cls(err.mobile)} value={d.mobile} inputMode="numeric" placeholder="0821234567" autoComplete="tel-national" onChange={digits('mobile', 'Mobile number', 10)} onBlur={() => show('mobile', check.mobile(d.mobile))} />
                             </Field>
-                            <Field label="Email address" required id="email" icon={Mail} hint="Must include an @, for example name@example.co.za." error={err.email}>
+                            <Field wide label="Email address" required id="email" icon={Mail} hint="Must include an @." error={err.email}>
                                 <input id="email" type="email" {...bad(err.email)} className={cls(err.email)} value={d.email} maxLength={100} placeholder="name@example.co.za" autoComplete="email" onChange={e => set('email', e.target.value)} onBlur={() => show('email', check.email(d.email))} />
                             </Field>
+                            <Field wide label="SA ID number" required id="idNumber" icon={IdCard} hint="13 digits." error={err.idNumber}>
+                                <input id="idNumber" {...bad(err.idNumber)} className={cls(err.idNumber)} value={d.idNumber} inputMode="numeric" onChange={digits('idNumber', 'ID number', 13)} onBlur={() => show('idNumber', check.idNumber(d.idNumber))} />
+                            </Field>
+                            <Field wide label="SARS tax number" optional="(if you have one)" id="taxNumber" icon={FileText} error={err.taxNumber}
+                                hint={<>10 digits, on <a href="https://www.sarsefiling.co.za/" target="_blank" rel="noopener noreferrer" className="font-medium text-[#0077BB] hover:underline">eFiling</a> or any SARS letter.</>}>
+                                <input id="taxNumber" {...bad(err.taxNumber)} className={cls(err.taxNumber)} value={d.taxNumber} inputMode="numeric" placeholder="e.g. 0123456789" onChange={digits('taxNumber', 'Tax number', 10)} onBlur={() => show('taxNumber', check.taxNumber(d.taxNumber))} />
+                            </Field>
                         </div>
-                        <Field label="SA ID number" required id="idNumber" icon={IdCard} hint="13 digits, numbers only." error={err.idNumber}>
-                            <input id="idNumber" {...bad(err.idNumber)} className={cls(err.idNumber)} value={d.idNumber} inputMode="numeric" onChange={digits('idNumber', 'ID number', 13)} onBlur={() => show('idNumber', check.idNumber(d.idNumber))} />
-                        </Field>
-                        <Field label="SARS income tax number" optional="(if you have one)" id="taxNumber" icon={FileText} error={err.taxNumber}
-                            hint={<>10 digits, numbers only, starting with 0, 1, 2, 3 or 9. <a href="https://www.sarsefiling.co.za/" target="_blank" rel="noopener noreferrer" className="font-medium text-[#0077BB] hover:underline">Where do I find my tax number?</a> It&rsquo;s on eFiling, the SARS MobiApp, or any letter from SARS.</>}>
-                            <input id="taxNumber" {...bad(err.taxNumber)} className={cls(err.taxNumber)} value={d.taxNumber} inputMode="numeric" placeholder="e.g. 0123456789" onChange={digits('taxNumber', 'Tax number', 10)} onBlur={() => show('taxNumber', check.taxNumber(d.taxNumber))} />
-                        </Field>
-                        <Field label="Referral code" optional="(optional)" id="referralCode" icon={Tag} hint={referralFromLink ? 'Referral code applied from your link.' : undefined}>
-                            <input id="referralCode" className={cls()} value={d.referralCode} maxLength={40} placeholder="Enter your referral code" onChange={e => set('referralCode', e.target.value)} />
-                        </Field>
-                        {marketer && <Field label="Your TTT Business Associate" id="marketer" icon={User} hint="Linked from your invitation.">
-                            <input id="marketer" className={`${cls()} bg-slate-100 text-slate-700 cursor-not-allowed`} value={marketer.displayName} readOnly aria-readonly="true" tabIndex={-1} />
-                        </Field>}
                     </>}
 
                     {step === 1 && <>
                         <Title icon={Coins}>Your income</Title>
                         <Lead>What type of income do you receive? <Req /> <span className="text-slate-500 font-normal">Tick all that apply.</span></Lead>
-                        <div role="group" aria-label="Type of income" className="grid gap-2">
+                        <div role="group" aria-label="Type of income" className="grid grid-cols-2 gap-2">
                             {INCOME_TYPES.map(t => <Choice key={t.value} type="checkbox" name="income" checked={d.incomeTypes.includes(t.value)} onChange={() => toggleIncome(t.value)}>{t.label}</Choice>)}
                         </div>
                         {d.incomeTypes.includes(INCOME_OTHER) && <div className="mt-4">
@@ -184,12 +186,12 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
                     {step === 2 && <>
                         <Title icon={Briefcase}>Service required</Title>
                         <Lead>What service do you need? <Req /></Lead>
-                        <div role="radiogroup" aria-label="Service required" className="grid gap-2">
+                        <div role="radiogroup" aria-label="Service required" className="grid sm:grid-cols-2 gap-2">
                             {SERVICES.map(s => <Choice key={s} type="radio" name="service" checked={d.service === s} onChange={() => set('service', s)}>{s}</Choice>)}
                         </div>
                         <Err msg={err.service} />
-                        <p className="text-[0.95rem] font-medium text-slate-800 mt-7 mb-2.5">What would you like help with? <Req /></p>
-                        <div role="radiogroup" aria-label="What would you like help with" className="grid gap-2">
+                        <p className="text-[0.95rem] font-medium text-slate-800 mt-5 mb-2.5">What would you like help with? <Req /></p>
+                        <div role="radiogroup" aria-label="What would you like help with" className="grid grid-cols-2 gap-2">
                             {HELP_WITH.map(h => <Choice key={h.value} type="radio" name="helpWith" checked={d.helpWith === h.value} onChange={() => set('helpWith', h.value)}>{h.label}</Choice>)}
                         </div>
                         <Err msg={err.helpWith} />
@@ -198,28 +200,38 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
                     {step === 3 && <>
                         <Title icon={Briefcase}>About you</Title>
                         <Lead>A little background so your consultant is prepared before they call. <span className="text-slate-500">All optional.</span></Lead>
-                        <Field label="What industry do you work in?" optional="(optional)" id="industry" icon={Building2}>
-                            <select id="industry" className={`${cls()} appearance-none pr-9 bg-[url('data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2024%2024%22%20fill=%22none%22%20stroke=%22%2364748b%22%20stroke-width=%222%22%3E%3Cpath%20d=%22M6%209l6%206%206-6%22/%3E%3C/svg%3E')] bg-no-repeat bg-[length:18px] bg-[position:right_10px_center]`}
-                                value={d.industryId} onChange={e => set('industryId', e.target.value)}>
-                                <option value="">Select your industry</option>
-                                {industries.filter(i => !/^other$/i.test(i.name)).map(i => <option key={i.id} value={i.id}>{i.name}</option>)}
-                                <option value="other">Other</option>
-                            </select>
-                        </Field>
-                        {d.industryId === 'other' && <Field label="Please tell us your industry" id="otherIndustry" icon={MessageSquare} error={err.otherIndustry}>
-                            <input id="otherIndustry" {...bad(err.otherIndustry)} className={cls(err.otherIndustry)} value={d.otherIndustry} maxLength={60} placeholder="Type your industry" onChange={e => set('otherIndustry', e.target.value)} onBlur={() => show('otherIndustry', check.otherText(d.otherIndustry, 'your industry'))} />
-                        </Field>}
-                        <Field label="What is your job title?" optional="(optional)" id="jobTitle" icon={User} hint="Letters only, up to 60 characters." error={err.jobTitle}>
-                            <input id="jobTitle" {...bad(err.jobTitle)} className={cls(err.jobTitle)} value={d.jobTitle} maxLength={60} placeholder="e.g. Sales manager" onChange={e => set('jobTitle', e.target.value)} onBlur={() => show('jobTitle', check.jobTitle(d.jobTitle))} />
-                        </Field>
-                        <Field label="What is your company name?" optional="(optional)" id="company" icon={Building2} hint="Letters, numbers and ( ) & . , - ' only, up to 80 characters." error={err.company}>
-                            <input id="company" {...bad(err.company)} className={cls(err.company)} value={d.company} maxLength={80} placeholder="e.g. Mokoena Consulting (Pty) Ltd" onChange={e => set('company', e.target.value)} onBlur={() => show('company', check.company(d.company))} />
-                        </Field>
+                        <div className="grid grid-cols-2 gap-x-3 sm:gap-x-4">
+                            <Field wide label="Industry" id="industry" icon={Building2}>
+                                <select id="industry" className={`${cls()} appearance-none pr-9 bg-[url('data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2024%2024%22%20fill=%22none%22%20stroke=%22%2364748b%22%20stroke-width=%222%22%3E%3Cpath%20d=%22M6%209l6%206%206-6%22/%3E%3C/svg%3E')] bg-no-repeat bg-[length:18px] bg-[position:right_10px_center]`}
+                                    value={d.industryId} onChange={e => set('industryId', e.target.value)}>
+                                    <option value="">Select your industry</option>
+                                    {industries.filter(i => !/^other$/i.test(i.name)).map(i => <option key={i.id} value={i.id}>{i.name}</option>)}
+                                    <option value="other">Other</option>
+                                </select>
+                            </Field>
+                            {d.industryId === 'other' && <Field wide label="Your industry" id="otherIndustry" icon={MessageSquare} error={err.otherIndustry}>
+                                <input id="otherIndustry" {...bad(err.otherIndustry)} className={cls(err.otherIndustry)} value={d.otherIndustry} maxLength={60} placeholder="Type your industry" onChange={e => set('otherIndustry', e.target.value)} onBlur={() => show('otherIndustry', check.otherText(d.otherIndustry, 'your industry'))} />
+                            </Field>}
+                            <Field wide label="Job title" id="jobTitle" icon={User} hint="Letters only." error={err.jobTitle}>
+                                <input id="jobTitle" {...bad(err.jobTitle)} className={cls(err.jobTitle)} value={d.jobTitle} maxLength={60} placeholder="e.g. Sales manager" onChange={e => set('jobTitle', e.target.value)} onBlur={() => show('jobTitle', check.jobTitle(d.jobTitle))} />
+                            </Field>
+                            <Field wide label="Company name" id="company" icon={Building2} hint="Letters, numbers and ( ) & . , - ' only." error={err.company}>
+                                <input id="company" {...bad(err.company)} className={cls(err.company)} value={d.company} maxLength={80} placeholder="e.g. Mokoena Consulting (Pty) Ltd" onChange={e => set('company', e.target.value)} onBlur={() => show('company', check.company(d.company))} />
+                            </Field>
+                        </div>
                     </>}
 
                     {step === 4 && <>
                         <Title icon={MessageSquare}>Additional information</Title>
-                        <div className="mb-4 mt-4">
+                        <div className="grid grid-cols-2 gap-x-3 sm:gap-x-4 mt-4">
+                        <Field wide label="Referral code" optional="(optional)" id="referralCode" icon={Tag} hint={referralFromLink ? 'Applied from your link.' : undefined}>
+                            <input id="referralCode" className={cls()} value={d.referralCode} maxLength={40} placeholder="Enter your referral code" onChange={e => set('referralCode', e.target.value)} />
+                        </Field>
+                        {marketer && <Field wide label="Your TTT Business Associate" id="marketer" icon={User} hint="Linked from your invitation.">
+                            <input id="marketer" className={`${cls()} bg-slate-100 text-slate-700 cursor-not-allowed`} value={marketer.displayName} readOnly aria-readonly="true" tabIndex={-1} />
+                        </Field>}
+                        </div>
+                        <div className="mb-4">
                             <label htmlFor="notes" className="block text-sm font-medium text-slate-700 mb-1.5">Is there anything else we should know? <span className="text-slate-500 font-normal">(optional)</span></label>
                             <textarea id="notes" rows={3} maxLength={500} value={d.notes} onChange={e => set('notes', e.target.value)} placeholder="e.g. deadlines, a current SARS issue, or specific tax questions"
                                 className="block w-full px-3 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#0077BB] focus:border-[#0077BB] focus:outline-none bg-slate-50 focus:bg-white text-slate-900 placeholder-slate-400 sm:text-sm shadow-sm" />
@@ -262,27 +274,28 @@ const cls = (error?: string) => `${field} ${error ? 'border-red-400' : 'border-s
 /** The error state for screen readers and for showFirstProblem. */
 const bad = (error?: string) => (error ? { 'aria-invalid': true as const } : {});
 const Req = () => <span className="text-red-500">*</span>;
-const Lead = ({ children }: { children: React.ReactNode }) => <p className="text-slate-600 text-[0.92rem] mb-5">{children}</p>;
+const Lead = ({ children }: { children: React.ReactNode }) => <p className="text-slate-600 text-[0.92rem] mb-4">{children}</p>;
 const Err = ({ msg }: { msg?: string }) => (msg ? <p role="alert" className="text-xs text-red-500 mt-1.5">{msg}</p> : null);
 function Title({ icon: Icon, children }: { icon: React.ComponentType<{ size?: number; className?: string }>; children: React.ReactNode }) {
     return <h3 className="text-[1.4rem] font-bold text-slate-800 mt-1.5 mb-1 flex items-center gap-2.5"><Icon size={26} className="text-[#0077BB]" />{children}</h3>;
 }
-function Field({ label, id, icon: Icon, required, optional, hint, error, children }: { label: string; id: string; icon: React.ComponentType<{ size?: number }>; required?: boolean; optional?: string; hint?: React.ReactNode; error?: string; children: React.ReactNode }) {
+/** `wide`: the full row on a phone, half on a tablet or laptop. Without it the field is half on both (first name, surname). */
+function Field({ label, id, icon: Icon, required, optional, hint, error, wide, children }: { label: string; id: string; icon: React.ComponentType<{ size?: number }>; required?: boolean; optional?: string; hint?: React.ReactNode; error?: string; wide?: boolean; children: React.ReactNode }) {
     return (
-        <div className="mb-4">
+        <div className={`mb-3.5 min-w-0 ${wide ? 'col-span-2 sm:col-span-1' : ''}`}>
             <label htmlFor={id} className="block text-sm font-medium text-slate-700 mb-1.5">{label} {required && <Req />}{optional && <span className="text-slate-500 font-normal"> {optional}</span>}</label>
             <div className="relative">
                 <div className="absolute top-3 left-3 pointer-events-none text-slate-400"><Icon size={18} /></div>
                 {children}
             </div>
-            {hint && <span className="block text-xs text-slate-500 mt-1.5 leading-snug">{hint}</span>}
+            {hint && <span className="block text-xs text-slate-500 mt-1 leading-snug">{hint}</span>}
             <Err msg={error} />
         </div>
     );
 }
 function Choice({ type, name, checked, onChange, children }: { type: 'checkbox' | 'radio'; name: string; checked: boolean; onChange: () => void; children: React.ReactNode }) {
     return (
-        <label className={`flex gap-3 items-center px-3.5 py-3 border rounded-xl cursor-pointer text-[0.92rem] transition-colors ${checked ? 'border-[#0077BB] bg-blue-50 text-[#0077BB] font-medium' : 'border-slate-200 text-slate-700 hover:border-[#0077BB] hover:bg-blue-50'}`}>
+        <label className={`flex gap-2.5 sm:gap-3 items-center px-3 sm:px-3.5 py-2.5 sm:py-3 border rounded-xl cursor-pointer text-[0.88rem] sm:text-[0.92rem] leading-snug transition-colors ${checked ? 'border-[#0077BB] bg-blue-50 text-[#0077BB] font-medium' : 'border-slate-200 text-slate-700 hover:border-[#0077BB] hover:bg-blue-50'}`}>
             <input type={type} name={name} checked={checked} onChange={onChange} className="w-[18px] h-[18px] accent-[#0077BB] flex-none" />{children}
         </label>
     );
@@ -294,9 +307,9 @@ function Stepper({ step, onGo }: { step: number; onGo: (n: number) => void }) {
             {STEPS.map((s, i) => {
                 const doneStep = i < step, on = i === step;
                 return (
-                    <button key={s} type="button" onClick={() => onGo(i)} disabled={i >= step} aria-current={on ? 'step' : undefined}
+                    <button key={s} type="button" onClick={() => onGo(i)} aria-current={on ? 'step' : undefined}
                         aria-label={`Step ${i + 1}: ${s}`}
-                        className={`relative flex-1 min-w-0 sm:min-w-[76px] grid justify-items-center gap-1.5 px-1 text-[0.78rem] ${on ? 'text-[#0077BB] font-bold' : doneStep ? 'text-slate-600 cursor-pointer' : 'text-slate-500 cursor-default'}`}>
+                        className={`relative flex-1 min-w-0 sm:min-w-[76px] grid justify-items-center gap-1.5 px-1 text-[0.78rem] ${on ? 'text-[#0077BB] font-bold cursor-default' : 'text-slate-600 cursor-pointer hover:text-[#0077BB]'}`}>
                         {i > 0 && <span aria-hidden="true" className={`absolute top-[15px] right-1/2 w-full h-0.5 ${i <= step ? 'bg-[#0077BB]' : 'bg-slate-200'}`} />}
                         <span className={`relative z-10 w-8 h-8 rounded-full grid place-items-center font-bold text-[0.85rem] border-2 ${doneStep ? 'bg-[#0077BB] border-[#0077BB] text-white' : on ? 'bg-white border-[#0077BB] text-[#0077BB] ring-4 ring-blue-100' : 'bg-white border-slate-300 text-slate-500'}`}>
                             {doneStep ? <Check size={16} strokeWidth={3} /> : i + 1}</span>
