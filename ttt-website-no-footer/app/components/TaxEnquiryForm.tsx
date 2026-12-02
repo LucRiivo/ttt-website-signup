@@ -117,7 +117,11 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
     if (done) return <ThankYou email={d.email} topRef={top} />;
 
     return (
-        <div ref={top} className="bg-white font-sans text-slate-900 max-w-3xl mx-auto px-1 sm:px-4 lg:px-8 py-2 sm:py-4 w-full scroll-mt-4">
+        <div ref={top} className="tax-enquiry bg-white font-sans text-slate-900 max-w-3xl mx-auto px-1 sm:px-4 lg:px-8 py-2 sm:py-4 w-full scroll-mt-4">
+            {/* globals.css draws a 3px-offset outline on every :focus-visible; on these boxes it sat outside the blue
+                focus ring as a second border (Daniel, 2 Dec 2026). Tailwind's utilities sit in a layer and cannot
+                override it, so this plain rule turns it off for the form's own fields only. */}
+            <style>{`.tax-enquiry input:not([type=checkbox]):not([type=radio]):focus-visible,.tax-enquiry textarea:focus-visible,.tax-enquiry select:focus-visible{outline:none}`}</style>
             <Stepper step={step} onGo={n => { if (n < step) go(n); }} />
             <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
                 <div className="h-1 bg-slate-200"><div className="h-full bg-[#0077BB] transition-all duration-300" style={{ width: `${(step + 1) * 20}%` }} /></div>
