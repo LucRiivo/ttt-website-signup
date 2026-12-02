@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import LoeTermsContent from './LoeTermsContent';
 import { getBrandAssociates, getIndustries, submitTaxEnquiry } from '../actions';
-import { notifyOnboardingSubmitted } from '@/app/lib/embed-events';
+import { notifyOnboardingSubmitted, notifyTaxFormOpen } from '@/app/lib/embed-events';
 import { check, HELP_WITH, INCOME_NOT_SURE, INCOME_OTHER, INCOME_TYPES, SERVICES, type TaxEnquiryInput } from '@/app/lib/tax-enquiry';
 
 const STEPS = ['Your details', 'Your income', 'Service', 'About you', 'Confirm'] as const;
@@ -40,6 +40,14 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
     const top = useRef<HTMLDivElement>(null);
 
     useEffect(() => { getIndustries().then(setIndustries).catch(console.error); }, []);
+    // The host page hides its welcome block while this form is open, and shows it again when the visitor goes back to
+    // the service cards. Its listener can start after the form (LiteSpeed delays it), so it may ask; the form answers.
+    useEffect(() => {
+        notifyTaxFormOpen(true);
+        const ask = (e: MessageEvent) => { if (e.source === window.parent && e.data?.type === 'TTT_TAX_FORM_QUERY') notifyTaxFormOpen(true); };
+        window.addEventListener('message', ask);
+        return () => { window.removeEventListener('message', ask); notifyTaxFormOpen(false); };
+    }, []);
     // A referral link (?ref=&src=) and a business associate's magic link (?marketer=) work as on the old Tax form.
     useEffect(() => {
         const p = new URLSearchParams(window.location.search);

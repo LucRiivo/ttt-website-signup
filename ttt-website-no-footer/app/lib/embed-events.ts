@@ -15,6 +15,17 @@ export function notifyOnboardingSubmitted(service: string) {
 }
 
 /**
+ * TTTFG-5925: tells the host page whether the Tax enquiry is open, so it can hide its own "Welcome To TTT Financial
+ * Group" block (line, logo, heading, subtitle) above the iframe while the five steps show. The host listens for
+ * { type: "TTT_TAX_FORM", open } and may ask with { type: "TTT_TAX_FORM_QUERY" } (its script can start late), which
+ * the form answers. See docs/WORDPRESS-tax-enquiry-header.md. Does nothing when not embedded.
+ */
+export function notifyTaxFormOpen(open: boolean) {
+    if (typeof window === "undefined" || window.parent === window) return;
+    window.parent.postMessage({ type: "TTT_TAX_FORM", open }, "*");
+}
+
+/**
  * Same idea for the contact form embedded on other WordPress pages
  * (/embed/contact). The host listens for { type: "CONTACT_SUBMITTED" }.
  */
