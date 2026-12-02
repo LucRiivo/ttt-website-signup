@@ -90,7 +90,7 @@ export const check = {
     surname: (v: string) => (!v.trim() ? 'Enter your surname.' : !NAME_RE.test(v.trim()) ? 'Surname can only contain letters.' : v.trim().length < 2 ? 'Surname must be at least 2 letters.' : ''),
     mobile: (v: string) => (!v ? 'Enter your mobile number.' : !/^\d+$/.test(v) ? 'Mobile number can only contain digits.' : v.length !== 10 ? `Mobile number must be exactly 10 digits (${v.length} entered).` : ''),
     email: (v: string) => (!v.trim() ? 'Enter your email address.' : !v.includes('@') ? 'Email address must include an @.' : !EMAIL_RE.test(v.trim()) ? 'Enter a valid email address, for example name@example.co.za.' : ''),
-    idNumber: (v: string) => (!v ? 'Enter your SA ID number.' : !/^\d+$/.test(v) ? 'ID number can only contain digits.' : v.length !== 13 ? `ID number must be exactly 13 digits (${v.length} entered).` : !validSaId(v) ? 'This is not a valid SA ID number. Please check it.' : ''),
+    idNumber: (v: string) => (!v ? 'Enter your SA ID number.' : !/^\d+$/.test(v) ? 'ID number can only contain digits.' : v.length !== 13 ? `ID number must be exactly 13 digits (${v.length} entered).` : ''), // 13 digits is enough; no SA ID checksum (Daniel, 2 Dec 2026)
     taxNumber: (v: string) => (!v ? '' : !/^\d+$/.test(v) ? 'Tax number can only contain digits.' : v.length !== 10 ? `A SARS tax number is exactly 10 digits (${v.length} entered).` : !/^[01239]/.test(v) ? 'A SARS tax number starts with 0, 1, 2, 3 or 9.' : ''),
     otherText: (v: string, what: string) => (!v.trim() ? `Tell us ${what}.` : !FREE_TEXT_RE.test(v.trim()) ? 'This answer cannot contain < or >.' : ''),
     jobTitle: (v: string) => (!v.trim() ? '' : !FREE_TEXT_RE.test(v.trim()) ? 'Job title cannot contain < or >.' : ''),
