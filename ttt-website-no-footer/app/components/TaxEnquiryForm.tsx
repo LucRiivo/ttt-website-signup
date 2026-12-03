@@ -186,7 +186,7 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
             <Stepper step={step} onGo={jump} />
             <div className="relative bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
                 <div className="h-1 bg-slate-200"><div className="h-full bg-[#0077BB] transition-all duration-300" style={{ width: `${(step + 1) * 20}%` }} /></div>
-                <div className="p-5 sm:p-7 sm:min-h-[561px]">
+                <div className="p-5 sm:px-7 sm:py-5 sm:min-h-[464px]">
                     <p className="text-xs font-bold tracking-wider uppercase text-slate-500"><span className="text-[#0077BB]">Step {step + 1}</span> of 5</p>
 
                     {step === 0 && <>
@@ -321,7 +321,7 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
                     </>}
                 </div>
 
-                <div className="px-4 sm:px-6 py-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-3">
+                <div className="px-4 sm:px-6 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-3">
                     {step > 0 || onBack
                         ? <button type="button" onMouseDown={e => e.preventDefault()} onClick={() => (step > 0 ? go(step - 1) : onBack?.())}
                             className="px-4 py-2.5 text-slate-600 font-medium hover:text-slate-900 transition-colors flex items-center gap-2 min-h-[44px]"><ChevronLeft size={18} />Back</button>
