@@ -198,8 +198,9 @@ export async function getRecords(entityCollection: string, query: string = ""): 
     // Strip trailing slash if present
     const baseUrl = resource.endsWith('/') ? resource.slice(0, -1) : resource;
 
-    // Properly encode the query to avoid 502 Bad Gateway from proxies
-    const encodedQuery = encodeURI(query);
+    // Properly encode the query to avoid 502 Bad Gateway from proxies. encodeURI leaves "+" alone and Dataverse reads
+    // it as a space, so an email like a+b@x.co.za matched nothing (TTTFG-5925): "+" is encoded here, after encodeURI.
+    const encodedQuery = encodeURI(query).replace(/\+/g, '%2B');
     const apiUrl = `${baseUrl}/api/data/v9.2/${entityCollection}${encodedQuery}`;
 
     try {

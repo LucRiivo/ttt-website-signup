@@ -191,10 +191,10 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
                         <Lead>So we can reach you and look up your SARS profile before we call.</Lead>
                         <div className="grid grid-cols-2 gap-x-3 sm:gap-x-4">
                             <Field label="First name" required id="firstName" icon={User} hint="Letters only." error={err.firstName}>
-                                <input id="firstName" {...bad(err.firstName)} className={cls(err.firstName)} value={d.firstName} maxLength={50} autoComplete="given-name" onChange={letters('firstName', 'First name')} onBlur={() => show('firstName', check.firstName(d.firstName))} />
+                                <input id="firstName" {...bad(err.firstName)} className={cls(err.firstName)} value={d.firstName} maxLength={50} autoComplete="given-name" onChange={letters('firstName', 'First name')} />
                             </Field>
                             <Field label="Surname" required id="surname" icon={User} hint="Letters only." error={err.surname}>
-                                <input id="surname" {...bad(err.surname)} className={cls(err.surname)} value={d.surname} maxLength={50} autoComplete="family-name" onChange={letters('surname', 'Surname')} onBlur={() => show('surname', check.surname(d.surname))} />
+                                <input id="surname" {...bad(err.surname)} className={cls(err.surname)} value={d.surname} maxLength={50} autoComplete="family-name" onChange={letters('surname', 'Surname')} />
                             </Field>
                             <Field wide label="Client type" required id="clientType" icon={Users} error={err.clientType}>
                                 <select id="clientType" {...bad(err.clientType)} className={cls(err.clientType)} value={d.clientType ?? ''} onChange={e => set('clientType', e.target.value === '' ? null : Number(e.target.value))}>
@@ -202,17 +202,17 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
                                 </select>
                             </Field>
                             <Field wide label="Mobile number" required id="mobile" icon={Smartphone} hint="10 digits." error={err.mobile}>
-                                <input id="mobile" {...bad(err.mobile)} className={cls(err.mobile)} value={d.mobile} inputMode="numeric" placeholder="0821234567" autoComplete="tel-national" onChange={digits('mobile', 'Mobile number', 10)} onBlur={() => show('mobile', check.mobile(d.mobile))} />
+                                <input id="mobile" {...bad(err.mobile)} className={cls(err.mobile)} value={d.mobile} inputMode="numeric" placeholder="0821234567" autoComplete="tel-national" onChange={digits('mobile', 'Mobile number', 10)} />
                             </Field>
                             <Field wide label="Email address" required id="email" icon={Mail} hint="Must include an @." error={err.email}>
-                                <input id="email" type="email" {...bad(err.email)} className={cls(err.email)} value={d.email} maxLength={100} placeholder="name@example.co.za" autoComplete="email" onChange={e => set('email', e.target.value)} onBlur={() => show('email', check.email(d.email))} />
+                                <input id="email" type="email" {...bad(err.email)} className={cls(err.email)} value={d.email} maxLength={100} placeholder="name@example.co.za" autoComplete="email" onChange={e => set('email', e.target.value)} />
                             </Field>
                             <Field wide label="SA ID number" required id="idNumber" icon={IdCard} hint="13 digits." error={err.idNumber}>
-                                <input id="idNumber" {...bad(err.idNumber)} className={cls(err.idNumber)} value={d.idNumber} inputMode="numeric" onChange={digits('idNumber', 'ID number', 13)} onBlur={() => show('idNumber', check.idNumber(d.idNumber))} />
+                                <input id="idNumber" {...bad(err.idNumber)} className={cls(err.idNumber)} value={d.idNumber} inputMode="numeric" onChange={digits('idNumber', 'ID number', 13)} />
                             </Field>
                             <Field wide label="SARS tax number" optional="(if you have one)" id="taxNumber" icon={FileText} error={err.taxNumber}
                                 hint={<>10 digits, on <a href="https://www.sarsefiling.co.za/" target="_blank" rel="noopener noreferrer" className="font-medium text-[#0077BB] hover:underline">eFiling</a> or any SARS letter.</>}>
-                                <input id="taxNumber" {...bad(err.taxNumber)} className={cls(err.taxNumber)} value={d.taxNumber} inputMode="numeric" placeholder="e.g. 0123456789" onChange={digits('taxNumber', 'Tax number', 10)} onBlur={() => show('taxNumber', check.taxNumber(d.taxNumber))} />
+                                <input id="taxNumber" {...bad(err.taxNumber)} className={cls(err.taxNumber)} value={d.taxNumber} inputMode="numeric" placeholder="e.g. 0123456789" onChange={digits('taxNumber', 'Tax number', 10)} />
                             </Field>
                         </div>
                     </>}
@@ -225,7 +225,7 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
                         </div>
                         {d.incomeTypes.includes(INCOME_OTHER) && <div className="mt-4">
                             <Field label="Please tell us what other income you receive" id="otherIncome" icon={MessageSquare} error={err.otherIncome}>
-                                <input id="otherIncome" {...bad(err.otherIncome)} className={cls(err.otherIncome)} value={d.otherIncome} maxLength={60} placeholder="e.g. royalties, trust income" onChange={e => set('otherIncome', e.target.value)} onBlur={() => show('otherIncome', check.otherText(d.otherIncome, 'what other income you receive'))} />
+                                <input id="otherIncome" {...bad(err.otherIncome)} className={cls(err.otherIncome)} value={d.otherIncome} maxLength={60} placeholder="e.g. royalties, trust income" onChange={e => set('otherIncome', e.target.value)} />
                             </Field></div>}
                         <Err msg={err.incomeTypes} />
                     </>}
@@ -249,16 +249,16 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
                         <Lead>A little background so your consultant is prepared before they call. <span className="text-slate-500">All optional.</span></Lead>
                         <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-3 sm:gap-x-4">
                             <Field wide label="Job title" id="jobTitle" icon={User} error={err.jobTitle}>
-                                <input id="jobTitle" {...bad(err.jobTitle)} className={cls(err.jobTitle)} value={d.jobTitle} maxLength={60} placeholder="e.g. Sales manager" onChange={e => set('jobTitle', e.target.value)} onBlur={() => show('jobTitle', check.jobTitle(d.jobTitle))} />
+                                <input id="jobTitle" {...bad(err.jobTitle)} className={cls(err.jobTitle)} value={d.jobTitle} maxLength={60} placeholder="e.g. Sales manager" onChange={e => set('jobTitle', e.target.value)} />
                             </Field>
                             <Field wide label="Company name" id="company" icon={Building2} error={err.company}>
-                                <input id="company" {...bad(err.company)} className={cls(err.company)} value={d.company} maxLength={80} placeholder="e.g. Acme (Pty) Ltd" onChange={e => set('company', e.target.value)} onBlur={() => show('company', check.company(d.company))} />
+                                <input id="company" {...bad(err.company)} className={cls(err.company)} value={d.company} maxLength={80} placeholder="e.g. Acme (Pty) Ltd" onChange={e => set('company', e.target.value)} />
                             </Field>
                             <Field wide label="Industry" id="industry" icon={Building2}>
                                 <IndustryPicker id="industry" className={cls()} options={industryNames} value={industryLabel} onPick={pickIndustry} />
                             </Field>
                             {otherBox && <Field wide label="Your industry" id="otherIndustry" icon={MessageSquare} error={err.otherIndustry}>
-                                <input id="otherIndustry" {...bad(err.otherIndustry)} className={cls(err.otherIndustry)} value={d.otherIndustry} maxLength={60} placeholder="Type your industry" onChange={e => set('otherIndustry', e.target.value)} onBlur={() => show('otherIndustry', check.otherText(d.otherIndustry, 'your industry'))} />
+                                <input id="otherIndustry" {...bad(err.otherIndustry)} className={cls(err.otherIndustry)} value={d.otherIndustry} maxLength={60} placeholder="Type your industry" onChange={e => set('otherIndustry', e.target.value)} />
                             </Field>}
                         </div>
                         {/* Daniel, 3 Dec 2026: the Tax enquiry has no LoE signing page afterwards, so the bank details are asked
@@ -270,10 +270,10 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
                                 <IndustryPicker id="bankName" noun="banks" one="bank" className={cls(err.bankName)} options={SA_BANKS.map(b => b.name)} value={bankOther ? 'Other' : d.bankName} onPick={pickBank} />
                             </Field>
                             {bankOther && <Field sm="sm:col-span-3" label="Your bank" id="bankOther" icon={Landmark} error={err.bankName}>
-                                <input id="bankOther" {...bad(err.bankName)} className={cls(err.bankName)} value={d.bankName} maxLength={60} placeholder="Type your bank" onChange={e => set('bankName', e.target.value)} onBlur={() => show('bankName', check.bankName(d.bankName, anyBank(d)))} />
+                                <input id="bankOther" {...bad(err.bankName)} className={cls(err.bankName)} value={d.bankName} maxLength={60} placeholder="Type your bank" onChange={e => set('bankName', e.target.value)} />
                             </Field>}
                             <Field sm="sm:col-span-3" label="Account name" id="accountName" icon={User} error={err.accountName}>
-                                <input id="accountName" {...bad(err.accountName)} className={cls(err.accountName)} value={d.accountName} maxLength={60} placeholder="Name on the account" autoComplete="off" onChange={letters('accountName', 'Account name')} onBlur={() => show('accountName', check.accountName(d.accountName, anyBank(d)))} />
+                                <input id="accountName" {...bad(err.accountName)} className={cls(err.accountName)} value={d.accountName} maxLength={60} placeholder="Name on the account" autoComplete="off" onChange={letters('accountName', 'Account name')} />
                             </Field>
                             <Field sm="sm:col-span-2" label="Account type" id="accountType" icon={Wallet} error={err.accountType}>
                                 <select id="accountType" {...bad(err.accountType)} className={cls(err.accountType)} value={d.accountType} onChange={e => set('accountType', e.target.value)}>
@@ -282,10 +282,10 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
                                 </select>
                             </Field>
                             <Field sm="sm:col-span-2" label="Account number" id="accountNumber" icon={CreditCard} hint="7 to 11 digits." error={err.accountNumber}>
-                                <input id="accountNumber" {...bad(err.accountNumber)} className={cls(err.accountNumber)} value={d.accountNumber} inputMode="numeric" autoComplete="off" placeholder="Account number" onChange={digits('accountNumber', 'Account number', 11)} onBlur={() => show('accountNumber', check.accountNumber(d.accountNumber, anyBank(d)))} />
+                                <input id="accountNumber" {...bad(err.accountNumber)} className={cls(err.accountNumber)} value={d.accountNumber} inputMode="numeric" autoComplete="off" placeholder="Account number" onChange={digits('accountNumber', 'Account number', 11)} />
                             </Field>
                             <Field sm="sm:col-span-2" label="Branch code" id="branchCode" icon={Hash} hint="6 digits. Filled in for most banks." error={err.branchCode}>
-                                <input id="branchCode" {...bad(err.branchCode)} className={cls(err.branchCode)} value={d.branchCode} inputMode="numeric" autoComplete="off" placeholder="e.g. 051001" onChange={digits('branchCode', 'Branch code', 6)} onBlur={() => show('branchCode', check.branchCode(d.branchCode, anyBank(d)))} />
+                                <input id="branchCode" {...bad(err.branchCode)} className={cls(err.branchCode)} value={d.branchCode} inputMode="numeric" autoComplete="off" placeholder="e.g. 051001" onChange={digits('branchCode', 'Branch code', 6)} />
                             </Field>
                         </div>
                     </>}

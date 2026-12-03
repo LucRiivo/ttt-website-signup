@@ -121,8 +121,8 @@ async function findDuplicateLead(rawEmail: string): Promise<DuplicateLookupResul
     const email = rawEmail.trim().toLowerCase();
     if (!email) return { isDuplicate: false };
     if (!process.env.DYNAMICS_CLIENT_ID) return { isDuplicate: false };
-    // TTTFG-5925: encoded for the URL, or a "+" in the address reads as a space and the check finds nothing.
-    const escaped = encodeURIComponent(email.replace(/'/g, "''"));
+    // Not URL-encoded here: getRecords encodes the query (and its "+"), so encoding twice would search for "%2B".
+    const escaped = email.replace(/'/g, "''");
 
     let referralCodeOnFile: string | null = null;
     let matched = false;
