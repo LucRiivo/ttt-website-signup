@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import LoeTermsContent from './LoeTermsContent';
 import IndustryPicker from './IndustryPicker';
-import { getBrandAssociates, getIndustries, submitTaxEnquiry } from '../actions';
+import { getIndustries, getTaxLinkPeople, submitTaxEnquiry } from '../actions';
 import { notifyOnboardingSubmitted, notifyTaxFormOpen } from '@/app/lib/embed-events';
 import { check, COMMON_INDUSTRIES, HELP_WITH, INCOME_NOT_SURE, INCOME_OTHER, INCOME_TYPES, SERVICES, type TaxEnquiryInput } from '@/app/lib/tax-enquiry';
 
@@ -50,7 +50,8 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
         window.addEventListener('message', ask);
         return () => { window.removeEventListener('message', ask); notifyTaxFormOpen(false); };
     }, []);
-    // A referral link (?ref=&src=) and a business associate's magic link (?marketer=) work as on the old Tax form.
+    // A referral link (?ref=&src=) and a business associate's magic link (?marketer=) work as on the old Tax form; a tax
+    // consultant's ?marketer= link makes them the lead's tax consultant and owner (TTTFG-5925).
     useEffect(() => {
         const p = new URLSearchParams(window.location.search);
         const ref = p.get('ref');
@@ -58,7 +59,7 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
         const slug = (p.get('marketer') || '').trim().toLowerCase();
         if (!slug || !/^[a-z0-9-]{1,40}$/.test(slug)) return;
         let live = true;
-        getBrandAssociates().then(list => { const m = list.find(a => a.slug === slug); if (live && m) { setMarketer(m); setD(x => ({ ...x, marketerSlug: m.slug })); } }).catch(console.error);
+        getTaxLinkPeople().then(list => { const m = list.find(a => a.slug === slug); if (live && m) { setMarketer(m); setD(x => ({ ...x, marketerSlug: m.slug })); } }).catch(console.error);
         return () => { live = false; };
     }, []);
 

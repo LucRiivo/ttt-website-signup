@@ -1,7 +1,7 @@
 import { readFile } from "fs/promises";
 import path from "path";
 import crypto from "crypto";
-import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { AnnotationFlags, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNumber, PDFString, StandardFonts, rgb } from "pdf-lib";
 
 export interface SignatureMetadata {
     fullName: string;
@@ -384,14 +384,70 @@ function fillLoeFormFields(
         }
     }
 
-    // We deliberately do NOT call form.removeField on signature fields nor form.flatten() here:
-    // PDFescape-generated signature widgets don't always expose their parent page reference,
-    // which makes pdf-lib's page lookup throw. Values still render correctly without flattening
-    // — fields remain technically editable, but the source-of-truth signed PDF lives in the
-    // Dynamics annotation alongside the audit certificate page, so this is acceptable.
+    // We do NOT call form.flatten(): PDFescape-generated signature widgets don't always expose their parent page
+    // reference, which makes pdf-lib's page lookup throw. Instead each filled text field and dropdown is drawn onto its
+    // page as plain text and its widget hidden (drawFilledFieldsAsText).
+    // TTTFG-5925 (Daniel, 3 Dec 2026): unflattened, several PDF viewers showed page 1's fields empty.
+    drawFilledFieldsAsText(form, pdfDoc, [...textFieldValues, ...dropdownFieldValues].filter(([n, v]) => v && filled.includes(n)));
 
     console.log(`[LoE PDF] Filled ${filled.length} field(s):`, filled.join(", ") || "none");
     return filled.length > 0;
+}
+
+/** Draws each filled field's value onto the page that holds its widget, in the field's own font size, and hides the
+ *  widget, so the values show in every PDF viewer (Edge, Chrome, Outlook, phone previews) and cannot be edited.
+ *  The page is found by searching each page's annotations, since these widgets often lack a /P entry. */
+function drawFilledFieldsAsText(
+    form: import("pdf-lib").PDFForm,
+    pdfDoc: import("pdf-lib").PDFDocument,
+    values: Array<[string, string]>,
+): void {
+    let font: import("pdf-lib").PDFFont | null = null;
+    const pages = pdfDoc.getPages();
+    for (const [name, value] of values) {
+        try {
+            const field = form.getField(name);
+            for (const widget of field.acroField.getWidgets()) {
+                const ref = pdfDoc.context.getObjectRef(widget.dict);
+                const page = pages.find(pg => {
+                    const annots = pg.node.Annots();
+                    if (!annots) return false;
+                    for (let i = 0; i < annots.size(); i++) {
+                        const a = annots.get(i);
+                        if (a === ref || pdfDoc.context.lookup(a) === widget.dict) return true;
+                    }
+                    return false;
+                }) ?? pages[0];
+                const rect = widget.getRectangle();
+                const da = String(field.acroField.getDefaultAppearance() ?? "");
+                const daSize = Number(/([\d.]+)\s+Tf/.exec(da)?.[1]) || 10;
+                font ??= pdfDoc.embedStandardFont(StandardFonts.Helvetica);
+                let size = Math.min(daSize, Math.max(6, rect.height - 3));
+                while (size > 6 && font.widthOfTextAtSize(value, size) > rect.width - 4) size -= 0.5;
+                page.drawText(value, { x: rect.x + 2, y: rect.y + (rect.height - size) / 2 + 1.5, size, font, color: rgb(0, 0, 0) });
+                widget.setFlagTo(AnnotationFlags.Hidden, true);
+            }
+        } catch (err) {
+            console.warn(`[LoE PDF] Could not draw field "${name}" as text:`, (err as Error).message);
+        }
+    }
+    // The template's date dropdowns also sit on page 1 as loose copies, not linked to the form's fields, still showing
+    // the template's own values ("27 Mar 26"). Every page annotation named like a field drawn above is hidden too.
+    const names = new Set(values.map(([n]) => n));
+    for (const pg of pages) {
+        const annots = pg.node.Annots();
+        if (!annots) continue;
+        for (let i = 0; i < annots.size(); i++) {
+            const a = pdfDoc.context.lookup(annots.get(i));
+            if (!(a instanceof PDFDict)) continue;
+            const t = a.get(PDFName.of("T"));
+            const tn = t instanceof PDFString || t instanceof PDFHexString ? t.decodeText() : "";
+            if (!names.has(tn)) continue;
+            const f = a.get(PDFName.of("F"));
+            const flags = f instanceof PDFNumber ? f.asNumber() : 0;
+            a.set(PDFName.of("F"), PDFNumber.of(flags | AnnotationFlags.Hidden));
+        }
+    }
 }
 
 function fillLoePage1(

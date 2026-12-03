@@ -158,7 +158,48 @@ async function findDuplicateLead(rawEmail: string): Promise<DuplicateLookupResul
     return matched ? { isDuplicate: true, referralCodeOnFile } : { isDuplicate: false };
 }
 
-async function resolveMarketer(rawSlug: string): Promise<{ id: string; email: string | null } | null> {
+// TTTFG-5925 (Luc and Daniel, 3 Dec 2026): on the Tax enquiry a tax consultant can share the same ?marketer= link. They
+// are found by their security role (the roles My Day treats as tax staff), and their slug is their first name, or
+// "firstname-lastname" when two share a first name. Only the Tax card uses this; brand associates match first.
+const TAX_CONSULTANT_ROLES = ['TTT - Tax Consultant', 'TTT - Tax Consultant NE', 'TTT - External Tax Consultant', 'TTT - Tax Manager', 'TTT - Tax Executive'];
+const slugOf = (s: string) => s.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+type TaxConsultantUser = { id: string; email: string | null; firstName: string; lastName: string };
+async function getTaxConsultantUsers(): Promise<TaxConsultantUser[]> {
+    if (!process.env.DYNAMICS_CLIENT_ID) return [];
+    const roles = TAX_CONSULTANT_ROLES.map(r => `r/name eq '${r.replace(/'/g, "''")}'`).join(' or ');
+    const res = await getRecords(
+        'systemusers',
+        `?$select=systemuserid,firstname,lastname,internalemailaddress&$filter=isdisabled eq false and systemuserroles_association/any(r:${roles})`
+    );
+    if (!res.success || !res.value) return [];
+    return res.value.map((u: { systemuserid: string; firstname?: unknown; lastname?: unknown; internalemailaddress?: unknown }) => ({
+        id: u.systemuserid,
+        email: typeof u.internalemailaddress === 'string' && u.internalemailaddress.trim() ? u.internalemailaddress.trim() : null,
+        firstName: typeof u.firstname === 'string' ? u.firstname.trim() : '',
+        lastName: typeof u.lastname === 'string' ? u.lastname.trim() : '',
+    })).filter((u: TaxConsultantUser) => u.firstName);
+}
+/** Each tax consultant's link slug: the first name when no other consultant shares it, else "firstname-lastname". */
+function taxConsultantSlugs(users: TaxConsultantUser[]): Array<TaxConsultantUser & { slug: string }> {
+    const count = new Map<string, number>();
+    for (const u of users) count.set(slugOf(u.firstName), (count.get(slugOf(u.firstName)) ?? 0) + 1);
+    return users.map(u => ({ ...u, slug: count.get(slugOf(u.firstName))! > 1 ? slugOf(`${u.firstName} ${u.lastName}`) : slugOf(u.firstName) }));
+}
+/** The people whose ?marketer= link the Tax enquiry accepts: brand associates, then tax consultants. */
+export async function getTaxLinkPeople(): Promise<{ slug: string; displayName: string }[]> {
+    const list = await getBrandAssociates();
+    const seen = new Set(list.map(a => a.slug));
+    try {
+        for (const u of taxConsultantSlugs(await getTaxConsultantUsers())) {
+            if (seen.has(u.slug)) continue;
+            seen.add(u.slug);
+            list.push({ slug: u.slug, displayName: `${u.firstName} ${u.lastName}`.trim() });
+        }
+    } catch (error) { console.error("Failed to fetch tax consultants:", error); }
+    return list;
+}
+
+async function resolveMarketer(rawSlug: string, opts?: { taxConsultants?: boolean }): Promise<{ id: string; email: string | null; taxConsultant?: boolean } | null> {
     const slug = rawSlug.trim().toLowerCase();
     if (!slug || !MARKETER_SLUG_RE.test(slug)) {
         console.warn(`Marketer slug "${rawSlug}" failed validation — skipping attribution.`);
@@ -174,6 +215,14 @@ async function resolveMarketer(rawSlug: string): Promise<{ id: string; email: st
     if (matches.length === 1) {
         const email = typeof matches[0].internalemailaddress === 'string' ? matches[0].internalemailaddress.trim() : '';
         return { id: matches[0].systemuserid, email: email || null };
+    }
+    if (opts?.taxConsultants && matches.length === 0) {
+        try {
+            const hit = taxConsultantSlugs(await getTaxConsultantUsers()).filter(u => u.slug === slug);
+            if (hit.length === 1) return { id: hit[0].id, email: hit[0].email, taxConsultant: true };
+            console.warn(`Marketer slug "${slug}" matched ${hit.length} tax consultants, skipping attribution.`);
+        } catch (err) { console.error("Tax consultant lookup failed:", err); }
+        return null;
     }
     console.warn(`Marketer slug "${slug}" matched ${matches.length} brand associates — skipping attribution.`);
     return null;
@@ -492,8 +541,14 @@ export async function submitTargetData(data: FormSubmitData, serviceType: string
     let marketerOwnerBinding: string | null = null;
     if (data.marketerSlug) {
         try {
-            const marketer = await resolveMarketer(data.marketerSlug);
-            if (marketer) {
+            const marketer = await resolveMarketer(data.marketerSlug, { taxConsultants: serviceType.toLowerCase() === 'tax' });
+            if (marketer?.taxConsultant) {
+                // TTTFG-5925: a tax consultant's link makes them the lead's tax consultant and owner, not its marketer
+                // (riivo_Marketer stays for brand associates).
+                leadData["riivo_TaxConsultant@odata.bind"] = `/systemusers(${marketer.id})`;
+                marketerOwnerBinding = `/systemusers(${marketer.id})`;
+                marketerEmail = marketer.email;
+            } else if (marketer) {
                 leadData["riivo_Marketer@odata.bind"] = `/systemusers(${marketer.id})`;
                 marketerOwnerBinding = `/systemusers(${marketer.id})`;
                 marketerEmail = marketer.email;
@@ -507,7 +562,7 @@ export async function submitTargetData(data: FormSubmitData, serviceType: string
     // dashboard's precedence; an unmatched referral code leaves the lead direct.
     if (leadData["riivo_Referrer@odata.bind"]) {
         leadData.riivo_leadsource = LEAD_SOURCE_REFER_AND_EARN;
-    } else if (leadData["riivo_Marketer@odata.bind"]) {
+    } else if (leadData["riivo_Marketer@odata.bind"] || leadData["riivo_TaxConsultant@odata.bind"]) {
         leadData.riivo_leadsource = LEAD_SOURCE_TAX_CONSULTANT;
     } else {
         leadData.riivo_leadsource = LEAD_SOURCE_WEBSITE;
@@ -1015,7 +1070,7 @@ export async function submitTaxEnquiry(input: TaxEnquiryInput): Promise<TaxEnqui
     const crmBaseUrl = process.env.DYNAMICS_RESOURCE_URL?.replace(/\/$/, '') || '';
     const crmLink = crmBaseUrl ? `${crmBaseUrl}/main.aspx?pagetype=entityrecord&etn=new_lead&id=${leadId}` : '';
     let marketerEmail: string | null = null;
-    if (input.marketerSlug.trim()) { try { marketerEmail = (await resolveMarketer(input.marketerSlug))?.email ?? null; } catch { marketerEmail = null; } }
+    if (input.marketerSlug.trim()) { try { marketerEmail = (await resolveMarketer(input.marketerSlug, { taxConsultants: true }))?.email ?? null; } catch { marketerEmail = null; } }
     try {
         await sendTeamNotificationEmail({ name: fullName, email: input.email.trim(), phone: input.mobile, clientType: 0, industryName: industryName || undefined, message }, 'tax', leadId, marketerEmail);
     } catch (err) { console.error('[Tax enquiry] Team email failed:', err); }
