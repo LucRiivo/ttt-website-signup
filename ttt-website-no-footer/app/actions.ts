@@ -973,7 +973,7 @@ export async function submitTaxEnquiry(input: TaxEnquiryInput): Promise<TaxEnqui
     const codes = sourceCodesFor(input.incomeTypes);
 
     const result = await submitTargetData({
-        clientType: 0,
+        clientType: input.clientType ?? 0,
         name: fullName,
         email: input.email.trim(),
         phone: input.mobile,
@@ -999,6 +999,14 @@ export async function submitTaxEnquiry(input: TaxEnquiryInput): Promise<TaxEnqui
             riivo_company: input.company.trim() || null,
             riivo_otherindustry: typedIndustry || null,
             riivo_emailoptin: input.marketingOptIn,
+            // Daniel, 3 Dec 2026: no LoE signing page follows, so the bank details come from the enquiry (all or none).
+            ...(input.accountNumber ? {
+                riivo_bankname: input.bankName.trim(),
+                riivo_accountname: input.accountName.trim(),
+                riivo_accounttype: input.accountType,
+                riivo_accountnumber: input.accountNumber,
+                riivo_branchnamecode: input.branchCode,
+            } : {}),
         },
     });
     if ('duplicate' in result && result.duplicate) return { success: false, duplicate: result.duplicate };
@@ -1025,7 +1033,8 @@ export async function submitTaxEnquiry(input: TaxEnquiryInput): Promise<TaxEnqui
         const metadata: SignatureMetadata = {
             fullName, leadId, referenceId, signedAtIso, signedAtDisplay, ipAddress, userAgent: input.userAgent || '',
             documentVersion: LOE_DOCUMENT_VERSION, optOutMarketing: !input.marketingOptIn,
-            idNumber: input.idNumber, taxNumber: input.taxNumber, bankName: '', accountName: '', accountType: '', accountNumber: '', branchCode: '',
+            idNumber: input.idNumber, taxNumber: input.taxNumber, bankName: input.bankName.trim(), accountName: input.accountName.trim(),
+            accountType: input.accountType, accountNumber: input.accountNumber, branchCode: input.branchCode,
             email: input.email.trim(), phone: input.mobile, physicalAddress: '', industry: industryName,
             acceptanceMethod: 'Ticked "I agree to TTT Financial Group\'s Terms & Conditions" on the website Tax enquiry',
         };

@@ -6,23 +6,25 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
     User, Mail, Smartphone, IdCard, FileText, Coins, Briefcase, Building2, MessageSquare, ChevronLeft, ChevronRight,
-    CheckCircle2, X, Tag, Info, Share2, Phone, Check, Send,
+    CheckCircle2, X, Tag, Info, Share2, Phone, Check, Send, Landmark, CreditCard, Hash, Users, Wallet,
 } from 'lucide-react';
 import LoeTermsContent from './LoeTermsContent';
 import IndustryPicker from './IndustryPicker';
 import { getIndustries, getTaxLinkPeople, submitTaxEnquiry } from '../actions';
 import { notifyOnboardingSubmitted, notifyTaxFormOpen } from '@/app/lib/embed-events';
-import { check, COMMON_INDUSTRIES, HELP_WITH, INCOME_NOT_SURE, INCOME_OTHER, INCOME_TYPES, SERVICES, type TaxEnquiryInput } from '@/app/lib/tax-enquiry';
+import { ACCOUNT_TYPES, anyBank, check, CLIENT_TYPES, COMMON_INDUSTRIES, HELP_WITH, INCOME_NOT_SURE, INCOME_OTHER, INCOME_TYPES, SA_BANKS, SERVICES, type TaxEnquiryInput } from '@/app/lib/tax-enquiry';
 
 const STEPS = ['Your details', 'Your income', 'Service', 'About you', 'Confirm'] as const;
 const field = 'block w-full pl-10 pr-3 py-2.5 border rounded-lg focus:ring-2 focus:ring-[#0077BB] focus:border-[#0077BB] focus:outline-none transition-colors bg-slate-50 focus:bg-white text-slate-900 placeholder-slate-400 sm:text-sm shadow-sm';
 const LETTERS = /[^A-Za-zÀ-ÖØ-öø-ÿ '’-]/g;
+const ACCOUNT_NAME_CHARS = /[^A-Za-zÀ-ÖØ-öø-ÿ .&'’-]/g;
 
 type Errors = Partial<Record<string, string>>;
 
 const EMPTY: TaxEnquiryInput = {
-    firstName: '', surname: '', mobile: '', email: '', idNumber: '', taxNumber: '',
+    firstName: '', surname: '', mobile: '', email: '', idNumber: '', taxNumber: '', clientType: 0,
     incomeTypes: [], otherIncome: '', services: [], helpWith: null, industryId: '', otherIndustry: '', jobTitle: '', company: '',
+    bankName: '', accountName: '', accountType: '', accountNumber: '', branchCode: '',
     notes: '', acceptedTerms: false, marketingOptIn: false, referralCode: '', referralSource: '', marketerSlug: '',
 };
 
@@ -32,6 +34,7 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
     const [err, setErr] = useState<Errors>({});
     const [industries, setIndustries] = useState<{ id: string; name: string }[]>([]);
     const [otherBox, setOtherBox] = useState(false);
+    const [bankOther, setBankOther] = useState(false);
     const [marketer, setMarketer] = useState<{ slug: string; displayName: string } | null>(null);
     const [referralFromLink, setReferralFromLink] = useState(false);
     const [terms, setTerms] = useState(false);
@@ -67,26 +70,30 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
     const show = (k: string, msg: string) => { setErr(e => ({ ...e, [k]: msg || undefined })); return !msg; };
     /** Digits only as they type. Spaces (a pasted "082 555 0142") go quietly; any other character is dropped and said
      *  why. The length limit applies after that, so a pasted number with spaces keeps all its digits. */
-    const digits = (k: 'mobile' | 'idNumber' | 'taxNumber', label: string, max: number) => (e: React.ChangeEvent<HTMLInputElement>) => {
+    const digits = (k: 'mobile' | 'idNumber' | 'taxNumber' | 'accountNumber' | 'branchCode', label: string, max: number) => (e: React.ChangeEvent<HTMLInputElement>) => {
         const noSpaces = e.target.value.replace(/\s/g, '');
         const clean = noSpaces.replace(/\D/g, '').slice(0, max);
         setD(x => ({ ...x, [k]: clean }));
         setErr(x => ({ ...x, [k]: /\D/.test(noSpaces) ? `${label} can only contain digits.` : undefined }));
     };
-    const letters = (k: 'firstName' | 'surname', label: string) => (e: React.ChangeEvent<HTMLInputElement>) => {
-        const clean = e.target.value.replace(LETTERS, '');
+    const letters = (k: 'firstName' | 'surname' | 'accountName', label: string) => (e: React.ChangeEvent<HTMLInputElement>) => {
+        const clean = e.target.value.replace(k === 'accountName' ? ACCOUNT_NAME_CHARS : LETTERS, '').slice(0, 60);
         setD(x => ({ ...x, [k]: clean }));
         setErr(x => ({ ...x, [k]: clean !== e.target.value ? `${label} can only contain letters.` : undefined }));
     };
 
     const stepOk = (n: number): boolean => {
         if (n === 0) return [show('firstName', check.firstName(d.firstName)), show('surname', check.surname(d.surname)), show('mobile', check.mobile(d.mobile)),
-            show('email', check.email(d.email)), show('idNumber', check.idNumber(d.idNumber)), show('taxNumber', check.taxNumber(d.taxNumber))].every(Boolean);
+            show('email', check.email(d.email)), show('idNumber', check.idNumber(d.idNumber)), show('taxNumber', check.taxNumber(d.taxNumber)),
+            show('clientType', check.clientType(d.clientType))].every(Boolean);
         if (n === 1) return [show('incomeTypes', d.incomeTypes.length ? '' : 'Tick at least one type of income.'),
             show('otherIncome', d.incomeTypes.includes(INCOME_OTHER) ? check.otherText(d.otherIncome, 'what other income you receive') : '')].every(Boolean);
         if (n === 2) return [show('services', d.services.length ? '' : 'Choose at least one service.'), show('helpWith', d.helpWith != null ? '' : 'Choose what you would like help with.')].every(Boolean);
         if (n === 3) return [show('otherIndustry', d.industryId === 'other' ? check.otherText(d.otherIndustry, 'your industry') : ''),
-            show('jobTitle', check.jobTitle(d.jobTitle)), show('company', check.company(d.company))].every(Boolean);
+            show('jobTitle', check.jobTitle(d.jobTitle)), show('company', check.company(d.company)),
+            show('bankName', check.bankName(d.bankName, anyBank(d))), show('accountName', check.accountName(d.accountName, anyBank(d))),
+            show('accountType', check.accountType(d.accountType, anyBank(d))), show('accountNumber', check.accountNumber(d.accountNumber, anyBank(d))),
+            show('branchCode', check.branchCode(d.branchCode, anyBank(d)))].every(Boolean);
         return show('acceptedTerms', d.acceptedTerms ? '' : 'Tick this box to accept the Terms & Conditions.');
     };
     const scrollUp = () => top.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -147,6 +154,15 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
         setD(x => (hit ? { ...x, industryId: hit.id, otherIndustry: '' } : { ...x, industryId: 'other', otherIndustry: name }));
     };
 
+    /** A bank from the list fills in its universal branch code (still editable) unless the visitor typed their own. */
+    const pickBank = (name: string | null) => {
+        setErr(e => ({ ...e, bankName: undefined, branchCode: undefined }));
+        setBankOther(name === 'Other');
+        const prevCode = SA_BANKS.find(b => b.name === d.bankName)?.code ?? '';
+        const code = name ? SA_BANKS.find(b => b.name === name)?.code ?? '' : '';
+        setD(x => ({ ...x, bankName: name && name !== 'Other' ? name : '', branchCode: !x.branchCode || x.branchCode === prevCode ? code : x.branchCode }));
+    };
+
     const toggleIncome = (v: number) => {
         let list = d.incomeTypes.includes(v) ? d.incomeTypes.filter(x => x !== v) : [...d.incomeTypes, v];
         // "Not sure" stands alone: ticking it clears the others, and ticking another clears it.
@@ -167,7 +183,7 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
             <Stepper step={step} onGo={jump} />
             <div className="relative bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
                 <div className="h-1 bg-slate-200"><div className="h-full bg-[#0077BB] transition-all duration-300" style={{ width: `${(step + 1) * 20}%` }} /></div>
-                <div className="p-5 sm:p-7 sm:min-h-[490px]">
+                <div className="p-5 sm:p-7 sm:min-h-[561px]">
                     <p className="text-xs font-bold tracking-wider uppercase text-slate-500"><span className="text-[#0077BB]">Step {step + 1}</span> of 5</p>
 
                     {step === 0 && <>
@@ -179,6 +195,11 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
                             </Field>
                             <Field label="Surname" required id="surname" icon={User} hint="Letters only." error={err.surname}>
                                 <input id="surname" {...bad(err.surname)} className={cls(err.surname)} value={d.surname} maxLength={50} autoComplete="family-name" onChange={letters('surname', 'Surname')} onBlur={() => show('surname', check.surname(d.surname))} />
+                            </Field>
+                            <Field wide label="Client type" required id="clientType" icon={Users} error={err.clientType}>
+                                <select id="clientType" {...bad(err.clientType)} className={cls(err.clientType)} value={d.clientType ?? ''} onChange={e => set('clientType', e.target.value === '' ? null : Number(e.target.value))}>
+                                    {CLIENT_TYPES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
+                                </select>
                             </Field>
                             <Field wide label="Mobile number" required id="mobile" icon={Smartphone} hint="10 digits." error={err.mobile}>
                                 <input id="mobile" {...bad(err.mobile)} className={cls(err.mobile)} value={d.mobile} inputMode="numeric" placeholder="0821234567" autoComplete="tel-national" onChange={digits('mobile', 'Mobile number', 10)} onBlur={() => show('mobile', check.mobile(d.mobile))} />
@@ -226,12 +247,12 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
                     {step === 3 && <>
                         <Title icon={Briefcase}>About you</Title>
                         <Lead>A little background so your consultant is prepared before they call. <span className="text-slate-500">All optional.</span></Lead>
-                        <div className="grid grid-cols-2 gap-x-3 sm:gap-x-4">
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-3 sm:gap-x-4">
                             <Field wide label="Job title" id="jobTitle" icon={User} error={err.jobTitle}>
                                 <input id="jobTitle" {...bad(err.jobTitle)} className={cls(err.jobTitle)} value={d.jobTitle} maxLength={60} placeholder="e.g. Sales manager" onChange={e => set('jobTitle', e.target.value)} onBlur={() => show('jobTitle', check.jobTitle(d.jobTitle))} />
                             </Field>
                             <Field wide label="Company name" id="company" icon={Building2} error={err.company}>
-                                <input id="company" {...bad(err.company)} className={cls(err.company)} value={d.company} maxLength={80} placeholder="e.g. Mokoena Consulting (Pty) Ltd" onChange={e => set('company', e.target.value)} onBlur={() => show('company', check.company(d.company))} />
+                                <input id="company" {...bad(err.company)} className={cls(err.company)} value={d.company} maxLength={80} placeholder="e.g. Acme (Pty) Ltd" onChange={e => set('company', e.target.value)} onBlur={() => show('company', check.company(d.company))} />
                             </Field>
                             <Field wide label="Industry" id="industry" icon={Building2}>
                                 <IndustryPicker id="industry" className={cls()} options={industryNames} value={industryLabel} onPick={pickIndustry} />
@@ -239,6 +260,33 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
                             {otherBox && <Field wide label="Your industry" id="otherIndustry" icon={MessageSquare} error={err.otherIndustry}>
                                 <input id="otherIndustry" {...bad(err.otherIndustry)} className={cls(err.otherIndustry)} value={d.otherIndustry} maxLength={60} placeholder="Type your industry" onChange={e => set('otherIndustry', e.target.value)} onBlur={() => show('otherIndustry', check.otherText(d.otherIndustry, 'your industry'))} />
                             </Field>}
+                        </div>
+                        {/* Daniel, 3 Dec 2026: the Tax enquiry has no LoE signing page afterwards, so the bank details are asked
+                            here. Optional; once one is filled in, all five are needed. */}
+                        <p className="text-[0.95rem] font-medium text-slate-800 mt-1 mb-0.5">Bank details <span className="text-slate-500 font-normal">(optional)</span></p>
+                        <p className="text-xs text-slate-500 mb-2.5">As registered with SARS (on your IRP5 or pay slip), for refunds.</p>
+                        <div className="grid grid-cols-2 sm:grid-cols-6 gap-x-3 sm:gap-x-4">
+                            <Field sm="sm:col-span-3" label="Bank name" id="bankName" icon={Landmark} error={err.bankName}>
+                                <IndustryPicker id="bankName" noun="banks" one="bank" className={cls(err.bankName)} options={SA_BANKS.map(b => b.name)} value={bankOther ? 'Other' : d.bankName} onPick={pickBank} />
+                            </Field>
+                            {bankOther && <Field sm="sm:col-span-3" label="Your bank" id="bankOther" icon={Landmark} error={err.bankName}>
+                                <input id="bankOther" {...bad(err.bankName)} className={cls(err.bankName)} value={d.bankName} maxLength={60} placeholder="Type your bank" onChange={e => set('bankName', e.target.value)} onBlur={() => show('bankName', check.bankName(d.bankName, anyBank(d)))} />
+                            </Field>}
+                            <Field sm="sm:col-span-3" label="Account name" id="accountName" icon={User} error={err.accountName}>
+                                <input id="accountName" {...bad(err.accountName)} className={cls(err.accountName)} value={d.accountName} maxLength={60} placeholder="Name on the account" autoComplete="off" onChange={letters('accountName', 'Account name')} onBlur={() => show('accountName', check.accountName(d.accountName, anyBank(d)))} />
+                            </Field>
+                            <Field sm="sm:col-span-2" label="Account type" id="accountType" icon={Wallet} error={err.accountType}>
+                                <select id="accountType" {...bad(err.accountType)} className={cls(err.accountType)} value={d.accountType} onChange={e => set('accountType', e.target.value)}>
+                                    <option value="">Select account type</option>
+                                    {ACCOUNT_TYPES.map(a => <option key={a.value} value={a.value}>{a.label}</option>)}
+                                </select>
+                            </Field>
+                            <Field sm="sm:col-span-2" label="Account number" id="accountNumber" icon={CreditCard} hint="7 to 11 digits." error={err.accountNumber}>
+                                <input id="accountNumber" {...bad(err.accountNumber)} className={cls(err.accountNumber)} value={d.accountNumber} inputMode="numeric" autoComplete="off" placeholder="Account number" onChange={digits('accountNumber', 'Account number', 11)} onBlur={() => show('accountNumber', check.accountNumber(d.accountNumber, anyBank(d)))} />
+                            </Field>
+                            <Field sm="sm:col-span-2" label="Branch code" id="branchCode" icon={Hash} hint="6 digits. Filled in for most banks." error={err.branchCode}>
+                                <input id="branchCode" {...bad(err.branchCode)} className={cls(err.branchCode)} value={d.branchCode} inputMode="numeric" autoComplete="off" placeholder="e.g. 051001" onChange={digits('branchCode', 'Branch code', 6)} onBlur={() => show('branchCode', check.branchCode(d.branchCode, anyBank(d)))} />
+                            </Field>
                         </div>
                     </>}
 
@@ -302,9 +350,9 @@ function Title({ icon: Icon, children }: { icon: React.ComponentType<{ size?: nu
     return <h3 className="text-[1.4rem] font-bold text-slate-800 mt-1.5 mb-1 flex items-center gap-2.5"><Icon size={26} className="text-[#0077BB]" />{children}</h3>;
 }
 /** `wide`: the full row on a phone, half on a tablet or laptop. Without it the field is half on both (first name, surname). */
-function Field({ label, id, icon: Icon, required, optional, hint, error, wide, children }: { label: string; id: string; icon: React.ComponentType<{ size?: number }>; required?: boolean; optional?: string; hint?: React.ReactNode; error?: string; wide?: boolean; children: React.ReactNode }) {
+function Field({ label, id, icon: Icon, required, optional, hint, error, wide, sm, children }: { label: string; id: string; icon: React.ComponentType<{ size?: number }>; required?: boolean; optional?: string; hint?: React.ReactNode; error?: string; wide?: boolean; sm?: string; children: React.ReactNode }) {
     return (
-        <div className={`mb-3.5 min-w-0 ${wide ? 'col-span-2 sm:col-span-1' : ''}`}>
+        <div className={`mb-3.5 min-w-0 ${sm ? `col-span-2 ${sm}` : wide ? 'col-span-2 sm:col-span-1' : ''}`}>
             <label htmlFor={id} className="block text-sm font-medium text-slate-700 mb-1.5">{label} {required && <Req />}{optional && <span className="text-slate-500 font-normal"> {optional}</span>}</label>
             <div className="relative">
                 <div className="absolute top-3 left-3 pointer-events-none text-slate-400"><Icon size={18} /></div>

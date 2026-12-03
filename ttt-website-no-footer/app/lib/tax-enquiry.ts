@@ -49,6 +49,50 @@ export const SERVICES = [
     'Other',
 ] as const;
 
+/** new_lead.riivo_clienttype (choice), the same options as the old Tax form. Daniel, 3 Dec 2026. */
+export const CLIENT_TYPES = [
+    { value: 0, label: 'Individual' },
+    { value: 1, label: 'Business' },
+    { value: 2, label: 'Private Company' },
+    { value: 3, label: 'Closed Corporation' },
+    { value: 4, label: 'Business Trust' },
+    { value: 5, label: 'Sole Proprietorship' },
+] as const;
+
+/** new_lead.riivo_accounttype is text; the same values as the LoE signing page writes. */
+export const ACCOUNT_TYPES = [
+    { value: 'Cheque', label: 'Cheque / Current' },
+    { value: 'Savings', label: 'Savings' },
+    { value: 'Transmission', label: 'Transmission' },
+    { value: 'Business', label: 'Business' },
+    { value: 'Other', label: 'Other' },
+] as const;
+
+/** South African banks for the bank name search (Daniel, 3 Dec 2026). `code` is the bank's universal branch code, filled
+ *  in when the bank is picked and still editable; it is given only where public lists agree (checked 3 Dec 2026). */
+export const SA_BANKS: readonly { name: string; code?: string }[] = [
+    { name: 'Absa Bank', code: '632005' },
+    { name: 'Access Bank' },
+    { name: 'African Bank', code: '430000' },
+    { name: 'Albaraka Bank' },
+    { name: 'Bank Zero' },
+    { name: 'Bidvest Bank' },
+    { name: 'Capitec Bank', code: '470010' },
+    { name: 'Capitec Business' },
+    { name: 'Discovery Bank', code: '679000' },
+    { name: 'First National Bank (FNB)', code: '250655' },
+    { name: 'Grindrod Bank' },
+    { name: 'HBZ Bank' },
+    { name: 'Investec Bank Limited', code: '580105' },
+    { name: 'Nedbank', code: '198765' },
+    { name: 'Old Mutual Bank' },
+    { name: 'Postbank' },
+    { name: 'Sasfin Bank' },
+    { name: 'Standard Bank', code: '051001' },
+    { name: 'TymeBank', code: '678910' },
+    { name: 'Ubank' },
+];
+
 /** The SARS source codes an income type points to (global choice riivo_sourcecode). The consultant corrects them in
  *  My Day; "Other" and "Not sure" become To be Confirmed. */
 const SOURCE_CODE = { tbc: 100000009, c3601: 100000000, c3701: 100000001, c3606: 100000003, c4214: 463630004, c4210: 463630007, c4041: 463630002 };
@@ -71,6 +115,7 @@ const L = 'A-Za-zÀ-ÖØ-öø-ÿ';
 const NAME_RE = new RegExp(`^[${L}]+(?:[ '’-][${L}]+)*$`);
 /** Job title and company name: letters, numbers and punctuation; only < > and control characters are refused. */
 const FREE_TEXT_RE = /^[^<>\u0000-\u001f]+$/;
+const ACCOUNT_NAME_RE = new RegExp(`^[${L}][${L} .&'’-]*$`);
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 /** A South African ID number: 13 digits, a real date of birth, citizenship 0 or 1, and the Luhn check digit. */
@@ -95,7 +140,17 @@ export const check = {
     otherText: (v: string, what: string) => (!v.trim() ? `Tell us ${what}.` : !FREE_TEXT_RE.test(v.trim()) ? 'This answer cannot contain < or >.' : ''),
     jobTitle: (v: string) => (!v.trim() ? '' : !FREE_TEXT_RE.test(v.trim()) ? 'Job title cannot contain < or >.' : ''),
     company: (v: string) => (!v.trim() ? '' : !FREE_TEXT_RE.test(v.trim()) ? 'Company name cannot contain < or >.' : ''),
+    clientType: (v: number | null) => (CLIENT_TYPES.some(c => c.value === v) ? '' : 'Choose your client type.'),
+    // Bank details are optional, but once one is filled in the rest are needed for a SARS refund (Daniel, 3 Dec 2026).
+    bankName: (v: string, any: boolean) => (!v.trim() ? (any ? 'Choose your bank.' : '') : !FREE_TEXT_RE.test(v.trim()) ? 'Bank name cannot contain < or >.' : v.trim().length > 60 ? 'Bank name is too long.' : ''),
+    accountName: (v: string, any: boolean) => (!v.trim() ? (any ? 'Enter the name on the account.' : '') : !ACCOUNT_NAME_RE.test(v.trim()) ? "Account name can only contain letters, spaces and . & ' -" : v.trim().length < 2 ? 'Account name must be at least 2 letters.' : ''),
+    accountType: (v: string, any: boolean) => (!v ? (any ? 'Choose the account type.' : '') : ACCOUNT_TYPES.some(a => a.value === v) ? '' : 'Choose the account type.'),
+    accountNumber: (v: string, any: boolean) => (!v ? (any ? 'Enter the account number.' : '') : !/^\d+$/.test(v) ? 'Account number can only contain digits.' : v.length < 7 || v.length > 11 ? `An account number is 7 to 11 digits (${v.length} entered).` : ''),
+    branchCode: (v: string, any: boolean) => (!v ? (any ? 'Enter the branch code.' : '') : !/^\d+$/.test(v) ? 'Branch code can only contain digits.' : v.length !== 6 ? `A branch code is 6 digits (${v.length} entered).` : ''),
 };
+/** True when any bank answer is filled in: then all five are checked as required. */
+export const anyBank = (x: Pick<TaxEnquiryInput, 'bankName' | 'accountName' | 'accountType' | 'accountNumber' | 'branchCode'>) =>
+    [x.bankName.trim(), x.accountName.trim(), x.accountType, x.accountNumber, x.branchCode].some(Boolean);
 
 /** What the form sends to the submit action. */
 export interface TaxEnquiryInput {
@@ -105,6 +160,7 @@ export interface TaxEnquiryInput {
     email: string;
     idNumber: string;
     taxNumber: string;
+    clientType: number | null;
     incomeTypes: number[];
     otherIncome: string;
     services: string[];
@@ -113,6 +169,11 @@ export interface TaxEnquiryInput {
     otherIndustry: string;
     jobTitle: string;
     company: string;
+    bankName: string;
+    accountName: string;
+    accountType: string;
+    accountNumber: string;
+    branchCode: string;
     notes: string;
     acceptedTerms: boolean;
     marketingOptIn: boolean;
@@ -131,7 +192,10 @@ export function firstProblem(x: TaxEnquiryInput): string {
         x.services.length && x.services.every(v => (SERVICES as readonly string[]).includes(v)) ? '' : 'Choose at least one service.',
         HELP_WITH.some(h => h.value === x.helpWith) ? '' : 'Choose what you would like help with.',
         x.industryId === 'other' ? check.otherText(x.otherIndustry, 'your industry') : '',
+        check.clientType(x.clientType),
         check.jobTitle(x.jobTitle), check.company(x.company),
+        check.bankName(x.bankName, anyBank(x)), check.accountName(x.accountName, anyBank(x)), check.accountType(x.accountType, anyBank(x)),
+        check.accountNumber(x.accountNumber, anyBank(x)), check.branchCode(x.branchCode, anyBank(x)),
         x.notes.length > 500 ? 'Keep the additional information under 500 characters.' : '',
         x.acceptedTerms ? '' : 'Tick the box to accept the Terms & Conditions.',
     ];
