@@ -371,8 +371,9 @@ export function buildClientThankYouHtml(
 
 /** The next steps after a Tax enquiry, shown on the thank-you screen and in the client's email. */
 export const TAX_ENQUIRY_NEXT_STEPS = [
-    "A consultant will be in touch with you.",
+    "A consultant will be in touch with you in order to request an OTP.",
     "We confirm your tax needs and fees.",
+    "Once onboarded, we will be in touch to begin your tax journey with TTT.",
 ] as const;
 
 const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -393,19 +394,20 @@ export function buildTaxEnquiryClientHtml(p: { firstName: string; referenceId: s
             <table width="600" cellpadding="0" cellspacing="0" style="background-color:#ffffff;border-radius:8px;overflow:hidden;">
                 <tr><td style="background-color:#0077BB;padding:24px 32px;">
                     <img src="${logo}" alt="${b.brandName}" height="40" style="display:block;height:40px;width:auto;border:0;" />
-                    <p style="margin:10px 0 0;color:#cce5ff;font-size:14px;">Thank you for your application</p>
+                    <p style="margin:10px 0 0;color:#cce5ff;font-size:14px;">Welcome to ${b.brandName}</p>
                 </td></tr>
                 <tr><td style="padding:32px;">
                     <p style="${text}">Dear ${esc(p.firstName)},</p>
-                    <p style="${text}">Thank you for your application to ${b.brandName}. A copy of the Terms &amp; Conditions you accepted is attached for your records.</p>
-                    <p style="${text}">Reference: <strong>${esc(p.referenceId)}</strong><br>Accepted on: ${esc(p.acceptedAtDisplay)}</p>
+                    <p style="margin:0 0 16px;font-size:18px;color:#0077BB;font-weight:600;">Welcome to ${b.brandName}!</p>
+                    <p style="${text}">Thank you for signing up with ${b.brandName}, and for agreeing to our Terms and Conditions. We're delighted to have you with us. A copy of the Terms and Conditions you accepted is attached for your records.</p>
+                    <p style="${text}">Here is what happens now that you have signed up on our website:</p>
                     <table width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px;background-color:#eff6ff;border:1px solid #dbeafe;border-radius:8px;">
                         <tr><td style="padding:16px 20px;font-size:14px;color:#333;line-height:1.5;">
                             <strong>What happens next?</strong>
                             <ol style="margin:8px 0 0;padding-left:20px;">${steps}</ol>
                         </td></tr>
                     </table>
-                    <p style="${text}">Questions, or no call yet? Phone us on <strong>${b.phone}</strong> or email <a href="mailto:${b.replyEmail}" style="color:#0077BB;">${b.replyEmail}</a>. To make sure our emails reach you, add ${b.replyEmail} to your contacts and check your spam folder.</p>
+                    <p style="${text}">We look forward to working with you.</p>
                     <p style="margin:24px 0 4px;font-size:14px;color:#333;">Kind regards,</p>
                     <p style="margin:0 0 4px;font-size:14px;color:#333;font-weight:600;">${b.brandName}</p>
                     <p style="margin:0;font-size:13px;color:#555;">Tel: ${b.phone} | Email: <a href="mailto:${b.replyEmail}" style="color:#0077BB;">${b.replyEmail}</a></p>

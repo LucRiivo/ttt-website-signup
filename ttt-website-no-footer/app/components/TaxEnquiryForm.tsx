@@ -10,7 +10,10 @@ import {
 } from 'lucide-react';
 import LoeTermsContent from './LoeTermsContent';
 import IndustryPicker from './IndustryPicker';
-import { TAX_ENQUIRY_NEXT_STEPS } from '@/app/lib/email-templates';
+import { getServiceBranding, TAX_ENQUIRY_NEXT_STEPS } from '@/app/lib/email-templates';
+
+/** Phone and reply address for the thank-you screen, from the same branding as the emails (never typed in twice). */
+const TAX_BRAND = getServiceBranding('tax');
 import { getIndustries, getTaxLinkPeople, submitTaxEnquiry } from '../actions';
 import { notifyOnboardingSubmitted, notifyTaxFormOpen } from '@/app/lib/embed-events';
 import { ACCOUNT_TYPES, anyBank, check, CLIENT_TYPES, COMMON_INDUSTRIES, HELP_WITH, INCOME_NOT_SURE, INCOME_OTHER, INCOME_TYPES, SA_BANKS, SERVICES, type TaxEnquiryInput } from '@/app/lib/tax-enquiry';
@@ -432,7 +435,7 @@ function ThankYou({ email, topRef }: { email: string; topRef: React.RefObject<HT
                         {TAX_ENQUIRY_NEXT_STEPS.map(s => <li key={s}>{s}</li>)}
                     </ol>
                 </div>
-                <p className="text-slate-500 text-xs mt-4">If you don&rsquo;t receive an email, please check your spam folder.</p>
+                <p className="text-slate-500 text-xs mt-4">Didn&rsquo;t receive an email? Phone us on <a href={`tel:${TAX_BRAND.phone.replace(/\s/g, '')}`} className="font-medium text-slate-700 hover:text-[#0077BB]">{TAX_BRAND.phone}</a> or email <a href={`mailto:${TAX_BRAND.replyEmail}`} className="font-medium text-[#0077BB] hover:underline">{TAX_BRAND.replyEmail}</a></p>
                 <a href="https://ttt-tax.co.za" target="_top" className="block w-full mt-6 py-3 px-4 text-slate-600 hover:text-slate-900 font-medium border border-slate-200 rounded-lg hover:bg-slate-50">Go to Homepage</a>
             </div>
         </div>
