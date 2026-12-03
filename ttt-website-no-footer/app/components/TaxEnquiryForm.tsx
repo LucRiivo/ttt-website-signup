@@ -315,9 +315,10 @@ function Field({ label, id, icon: Icon, required, optional, hint, error, wide, c
         </div>
     );
 }
+// Ticked keeps the same weight (Daniel, 3 Dec 2026): bold made "Tax registration or SARS administration" wrap.
 function Choice({ type, name, checked, onChange, children }: { type: 'checkbox' | 'radio'; name: string; checked: boolean; onChange: () => void; children: React.ReactNode }) {
     return (
-        <label className={`flex gap-2.5 sm:gap-3 items-center px-3 sm:px-3.5 py-2.5 sm:py-3 border rounded-xl cursor-pointer text-[0.88rem] sm:text-[0.92rem] leading-snug transition-colors ${checked ? 'border-[#0077BB] bg-blue-50 text-[#0077BB] font-medium' : 'border-slate-200 text-slate-700 hover:border-[#0077BB] hover:bg-blue-50'}`}>
+        <label className={`flex gap-2.5 sm:gap-3 items-center px-3 sm:px-3.5 py-2.5 sm:py-3 border rounded-xl cursor-pointer text-[0.88rem] sm:text-[0.92rem] leading-snug transition-colors ${checked ? 'border-[#0077BB] bg-blue-50 text-[#0077BB]' : 'border-slate-200 text-slate-700 hover:border-[#0077BB] hover:bg-blue-50'}`}>
             <input type={type} name={name} checked={checked} onChange={onChange} className="w-[18px] h-[18px] accent-[#0077BB] flex-none" />{children}
         </label>
     );
