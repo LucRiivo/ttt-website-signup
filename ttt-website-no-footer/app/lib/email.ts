@@ -6,6 +6,7 @@ import {
     buildTeamNotificationHtml,
     buildClientThankYouHtml,
     buildContactFormTeamHtml,
+    buildTaxEnquiryClientHtml,
     getServiceBranding,
     type EmailData,
     type ConsultationData,
@@ -180,8 +181,12 @@ export async function sendSignedLoeEmails(params: {
     signedPdfFilename: string;
     crmLink?: string;
     teamRecipientOverride?: string | null;
+    /** "taxEnquiry": the client gets the Tax enquiry's thank-you email with next steps (TTTFG-5925). The LoE-signing flow
+     *  leaves it out and keeps its "Letter of Engagement Signed" email. */
+    variant?: "taxEnquiry";
 }): Promise<void> {
     const branding = getServiceBranding("tax");
+    const taxEnquiry = params.variant === "taxEnquiry";
     const attachment: EmailAttachment = {
         name: params.signedPdfFilename,
         contentType: "application/pdf",
@@ -189,7 +194,9 @@ export async function sendSignedLoeEmails(params: {
     };
 
     const firstName = (params.clientName || "").split(" ")[0] || "there";
-    const clientHtml = `
+    const clientHtml = taxEnquiry
+        ? buildTaxEnquiryClientHtml({ firstName, referenceId: params.referenceId, acceptedAtDisplay: params.signedAtDisplay })
+        : `
 <!DOCTYPE html>
 <html><head><meta charset="utf-8"></head>
 <body style="margin:0;padding:0;font-family:Arial,Helvetica,sans-serif;background-color:#f4f4f4;">
@@ -242,7 +249,7 @@ export async function sendSignedLoeEmails(params: {
         tasks.push(
             sendEmail(
                 params.clientEmail,
-                `${branding.brandName} — Your Signed Letter of Engagement`,
+                taxEnquiry ? `${branding.brandName}: Thank you for your application` : `${branding.brandName} — Your Signed Letter of Engagement`,
                 clientHtml,
                 branding.replyEmail,
                 [attachment]

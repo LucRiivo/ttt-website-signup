@@ -363,3 +363,53 @@ export function buildClientThankYouHtml(
 </body>
 </html>`;
 }
+
+// ---- Tax enquiry (TTTFG-5925) --------------------------------------------------------------------------------------------
+// Daniel and Luc, 3 Dec 2026: the client's email after a Tax enquiry says thank you, keeps the accepted T&Cs attached and
+// gives the same next steps as the thank-you screen, plus how to reach us. The screen and the email both read these, so
+// they never say different things. No long dashes.
+
+/** The next steps after a Tax enquiry, shown on the thank-you screen and in the client's email. */
+export const TAX_ENQUIRY_NEXT_STEPS = [
+    "A consultant will be in touch with you.",
+    "We confirm your tax needs and fees.",
+] as const;
+
+const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+/** The client's email after a Tax enquiry. The accepted Terms & Conditions PDF goes with it as the attachment. */
+export function buildTaxEnquiryClientHtml(p: { firstName: string; referenceId: string; acceptedAtDisplay: string }): string {
+    const b = getServiceBranding("tax");
+    const text = "margin:0 0 16px;font-size:14px;color:#333;line-height:1.5;";
+    const steps = TAX_ENQUIRY_NEXT_STEPS.map(s => `<li style="margin:0 0 4px;">${esc(s)}</li>`).join("");
+    return `
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"></head>
+<body style="margin:0;padding:0;font-family:Arial,Helvetica,sans-serif;background-color:#f4f4f4;">
+    <table width="100%" cellpadding="0" cellspacing="0" style="background-color:#f4f4f4;padding:20px 0;">
+        <tr><td align="center">
+            <table width="600" cellpadding="0" cellspacing="0" style="background-color:#ffffff;border-radius:8px;overflow:hidden;">
+                <tr><td style="background-color:#0077BB;padding:24px 32px;">
+                    <h1 style="margin:0;color:#ffffff;font-size:20px;">${b.brandName}</h1>
+                    <p style="margin:4px 0 0;color:#cce5ff;font-size:14px;">Thank you for your application</p>
+                </td></tr>
+                <tr><td style="padding:32px;">
+                    <p style="${text}">Dear ${esc(p.firstName)},</p>
+                    <p style="${text}">Thank you for your application to ${b.brandName}. A copy of the Terms &amp; Conditions you accepted is attached for your records.</p>
+                    <p style="${text}">Reference: <strong>${esc(p.referenceId)}</strong><br>Accepted on: ${esc(p.acceptedAtDisplay)}</p>
+                    <table width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px;background-color:#eff6ff;border:1px solid #dbeafe;border-radius:8px;">
+                        <tr><td style="padding:16px 20px;font-size:14px;color:#333;line-height:1.5;">
+                            <strong>What happens next?</strong>
+                            <ol style="margin:8px 0 0;padding-left:20px;">${steps}</ol>
+                        </td></tr>
+                    </table>
+                    <p style="${text}">Questions, or no call yet? Phone us on <strong>${b.phone}</strong> or email <a href="mailto:${b.replyEmail}" style="color:#0077BB;">${b.replyEmail}</a>. To make sure our emails reach you, add ${b.replyEmail} to your contacts and check your spam folder.</p>
+                    <p style="margin:24px 0 4px;font-size:14px;color:#333;">Kind regards,</p>
+                    <p style="margin:0 0 4px;font-size:14px;color:#333;font-weight:600;">${b.brandName}</p>
+                    <p style="margin:0;font-size:13px;color:#555;">Tel: ${b.phone} | Email: <a href="mailto:${b.replyEmail}" style="color:#0077BB;">${b.replyEmail}</a></p>
+                </td></tr>
+            </table>
+        </td></tr>
+    </table>
+</body></html>`;
+}

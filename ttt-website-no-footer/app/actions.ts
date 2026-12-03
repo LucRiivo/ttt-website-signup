@@ -1091,7 +1091,7 @@ export async function submitTaxEnquiry(input: TaxEnquiryInput): Promise<TaxEnqui
         } catch (err) { console.error('[Tax enquiry] Team email failed:', err); }
         if (signedPdfBase64) {
             try {
-                await sendSignedLoeEmails({ clientEmail: input.email.trim(), clientName: fullName, referenceId, signedAtDisplay, signedPdfBase64, signedPdfFilename: signedFilename, crmLink, teamRecipientOverride: marketerEmail });
+                await sendSignedLoeEmails({ clientEmail: input.email.trim(), clientName: fullName, referenceId, signedAtDisplay, signedPdfBase64, signedPdfFilename: signedFilename, crmLink, teamRecipientOverride: marketerEmail, variant: 'taxEnquiry' });
             } catch (err) { console.error('[Tax enquiry] Accepted LoE emails failed:', err); }
         }
     });

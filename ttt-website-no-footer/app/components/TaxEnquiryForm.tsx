@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import LoeTermsContent from './LoeTermsContent';
 import IndustryPicker from './IndustryPicker';
+import { TAX_ENQUIRY_NEXT_STEPS } from '@/app/lib/email-templates';
 import { getIndustries, getTaxLinkPeople, submitTaxEnquiry } from '../actions';
 import { notifyOnboardingSubmitted, notifyTaxFormOpen } from '@/app/lib/embed-events';
 import { ACCOUNT_TYPES, anyBank, check, CLIENT_TYPES, COMMON_INDUSTRIES, HELP_WITH, INCOME_NOT_SURE, INCOME_OTHER, INCOME_TYPES, SA_BANKS, SERVICES, type TaxEnquiryInput } from '@/app/lib/tax-enquiry';
@@ -36,7 +37,6 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
     const [otherBox, setOtherBox] = useState(false);
     const [bankOther, setBankOther] = useState(false);
     const [marketer, setMarketer] = useState<{ slug: string; displayName: string } | null>(null);
-    const [referralFromLink, setReferralFromLink] = useState(false);
     const [terms, setTerms] = useState(false);
     const [busy, setBusy] = useState(false);
     const [failed, setFailed] = useState('');
@@ -58,7 +58,7 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
     useEffect(() => {
         const p = new URLSearchParams(window.location.search);
         const ref = p.get('ref');
-        if (ref) { setD(x => ({ ...x, referralCode: ref, referralSource: p.get('src') || '' })); setReferralFromLink(true); }
+        if (ref) { setD(x => ({ ...x, referralCode: ref, referralSource: p.get('src') || '' })); }
         const slug = (p.get('marketer') || '').trim().toLowerCase();
         if (!slug || !/^[a-z0-9-]{1,40}$/.test(slug)) return;
         let live = true;
@@ -190,10 +190,10 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
                         <Title icon={User}>Your details</Title>
                         <Lead>So we can reach you and look up your SARS profile before we call.</Lead>
                         <div className="grid grid-cols-2 gap-x-3 sm:gap-x-4">
-                            <Field label="First name" required id="firstName" icon={User} hint="Letters only." error={err.firstName}>
+                            <Field label="First name" required id="firstName" icon={User} error={err.firstName}>
                                 <input id="firstName" {...bad(err.firstName)} className={cls(err.firstName)} value={d.firstName} maxLength={50} autoComplete="given-name" onChange={letters('firstName', 'First name')} />
                             </Field>
-                            <Field label="Surname" required id="surname" icon={User} hint="Letters only." error={err.surname}>
+                            <Field label="Surname" required id="surname" icon={User} error={err.surname}>
                                 <input id="surname" {...bad(err.surname)} className={cls(err.surname)} value={d.surname} maxLength={50} autoComplete="family-name" onChange={letters('surname', 'Surname')} />
                             </Field>
                             <Field wide label="Client type" required id="clientType" icon={Users} error={err.clientType}>
@@ -201,17 +201,16 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
                                     {CLIENT_TYPES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
                                 </select>
                             </Field>
-                            <Field wide label="Mobile number" required id="mobile" icon={Smartphone} hint="10 digits." error={err.mobile}>
+                            <Field wide label="Mobile number" required id="mobile" icon={Smartphone} error={err.mobile}>
                                 <input id="mobile" {...bad(err.mobile)} className={cls(err.mobile)} value={d.mobile} inputMode="numeric" placeholder="0821234567" autoComplete="tel-national" onChange={digits('mobile', 'Mobile number', 10)} />
                             </Field>
-                            <Field wide label="Email address" required id="email" icon={Mail} hint="Must include an @." error={err.email}>
+                            <Field wide label="Email address" required id="email" icon={Mail} error={err.email}>
                                 <input id="email" type="email" {...bad(err.email)} className={cls(err.email)} value={d.email} maxLength={100} placeholder="name@example.co.za" autoComplete="email" onChange={e => set('email', e.target.value)} />
                             </Field>
-                            <Field wide label="SA ID number" required id="idNumber" icon={IdCard} hint="13 digits." error={err.idNumber}>
+                            <Field wide label="SA ID number" required id="idNumber" icon={IdCard} error={err.idNumber}>
                                 <input id="idNumber" {...bad(err.idNumber)} className={cls(err.idNumber)} value={d.idNumber} inputMode="numeric" onChange={digits('idNumber', 'ID number', 13)} />
                             </Field>
-                            <Field wide label="SARS tax number" optional="(if you have one)" id="taxNumber" icon={FileText} error={err.taxNumber}
-                                hint={<>10 digits, on <a href="https://www.sarsefiling.co.za/" target="_blank" rel="noopener noreferrer" className="font-medium text-[#0077BB] hover:underline">eFiling</a> or any SARS letter.</>}>
+                            <Field wide label="SARS tax number" optional="(if you have one)" id="taxNumber" icon={FileText} error={err.taxNumber}>
                                 <input id="taxNumber" {...bad(err.taxNumber)} className={cls(err.taxNumber)} value={d.taxNumber} inputMode="numeric" placeholder="e.g. 0123456789" onChange={digits('taxNumber', 'Tax number', 10)} />
                             </Field>
                         </div>
@@ -281,10 +280,10 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
                                     {ACCOUNT_TYPES.map(a => <option key={a.value} value={a.value}>{a.label}</option>)}
                                 </select>
                             </Field>
-                            <Field sm="sm:col-span-2" label="Account number" id="accountNumber" icon={CreditCard} hint="7 to 11 digits." error={err.accountNumber}>
+                            <Field sm="sm:col-span-2" label="Account number" id="accountNumber" icon={CreditCard} error={err.accountNumber}>
                                 <input id="accountNumber" {...bad(err.accountNumber)} className={cls(err.accountNumber)} value={d.accountNumber} inputMode="numeric" autoComplete="off" placeholder="Account number" onChange={digits('accountNumber', 'Account number', 11)} />
                             </Field>
-                            <Field sm="sm:col-span-2" label="Branch code" id="branchCode" icon={Hash} hint="6 digits. Filled in for most banks." error={err.branchCode}>
+                            <Field sm="sm:col-span-2" label="Branch code" id="branchCode" icon={Hash} error={err.branchCode}>
                                 <input id="branchCode" {...bad(err.branchCode)} className={cls(err.branchCode)} value={d.branchCode} inputMode="numeric" autoComplete="off" placeholder="e.g. 051001" onChange={digits('branchCode', 'Branch code', 6)} />
                             </Field>
                         </div>
@@ -293,10 +292,10 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
                     {step === 4 && <>
                         <Title icon={MessageSquare}>Additional information</Title>
                         <div className="grid grid-cols-2 gap-x-3 sm:gap-x-4 mt-4">
-                        <Field wide label="Referral code" optional="(optional)" id="referralCode" icon={Tag} hint={referralFromLink ? 'Applied from your link.' : undefined}>
+                        <Field wide label="Referral code" optional="(optional)" id="referralCode" icon={Tag}>
                             <input id="referralCode" className={cls()} value={d.referralCode} maxLength={40} placeholder="Enter your referral code" onChange={e => set('referralCode', e.target.value)} />
                         </Field>
-                        {marketer && <Field wide label="Your TTT Business Associate" id="marketer" icon={User} hint="Linked from your invitation.">
+                        {marketer && <Field wide label="Your TTT Business Associate" id="marketer" icon={User}>
                             <input id="marketer" className={`${cls()} bg-slate-100 text-slate-700 cursor-not-allowed`} value={marketer.displayName} readOnly aria-readonly="true" tabIndex={-1} />
                         </Field>}
                         </div>
@@ -311,8 +310,7 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
                             <span>I agree to TTT Financial Group&rsquo;s <button type="button" className="font-medium text-[#0077BB] underline underline-offset-2" onClick={e => { e.preventDefault(); setTerms(true); }}>Terms &amp; Conditions</button>. <Req /></span>
                         </label>
                         <Err msg={err.acceptedTerms} />
-                        <p className="text-[0.82rem] text-slate-500 mt-1.5 mb-3.5">If you do not agree to the TTT Financial Group Terms &amp; Conditions, please <a href="https://ttt-tax.co.za/contact/" target="_top" className="font-medium text-[#0077BB] hover:underline">submit an enquiry</a> instead.</p>
-                        <label htmlFor="marketing" className="flex gap-3 items-start text-sm text-slate-700 p-3.5 border border-slate-200 rounded-xl cursor-pointer bg-white">
+                        <label htmlFor="marketing" className="mt-3.5 flex gap-3 items-start text-sm text-slate-700 p-3.5 border border-slate-200 rounded-xl cursor-pointer bg-white">
                             <input id="marketing" type="checkbox" className="w-[18px] h-[18px] mt-0.5 flex-none accent-[#0077BB]" checked={d.marketingOptIn} onChange={e => set('marketingOptIn', e.target.checked)} />
                             <span>Email me tax deadline reminders, tips and news from TTT. <span className="text-slate-500">(Optional. Unsubscribe anytime.)</span></span>
                         </label>
@@ -350,7 +348,7 @@ function Title({ icon: Icon, children }: { icon: React.ComponentType<{ size?: nu
     return <h3 className="text-[1.4rem] font-bold text-slate-800 mt-1.5 mb-1 flex items-center gap-2.5"><Icon size={26} className="text-[#0077BB]" />{children}</h3>;
 }
 /** `wide`: the full row on a phone, half on a tablet or laptop. Without it the field is half on both (first name, surname). */
-function Field({ label, id, icon: Icon, required, optional, hint, error, wide, sm, children }: { label: string; id: string; icon: React.ComponentType<{ size?: number }>; required?: boolean; optional?: string; hint?: React.ReactNode; error?: string; wide?: boolean; sm?: string; children: React.ReactNode }) {
+function Field({ label, id, icon: Icon, required, optional, error, wide, sm, children }: { label: string; id: string; icon: React.ComponentType<{ size?: number }>; required?: boolean; optional?: string; error?: string; wide?: boolean; sm?: string; children: React.ReactNode }) {
     return (
         <div className={`mb-3.5 min-w-0 ${sm ? `col-span-2 ${sm}` : wide ? 'col-span-2 sm:col-span-1' : ''}`}>
             <label htmlFor={id} className="block text-sm font-medium text-slate-700 mb-1.5">{label} {required && <Req />}{optional && <span className="text-slate-500 font-normal"> {optional}</span>}</label>
@@ -358,7 +356,6 @@ function Field({ label, id, icon: Icon, required, optional, hint, error, wide, s
                 <div className="absolute top-3 left-3 pointer-events-none text-slate-400"><Icon size={18} /></div>
                 {children}
             </div>
-            {hint && <span className="block text-xs text-slate-500 mt-1 leading-snug">{hint}</span>}
             <Err msg={error} />
         </div>
     );
@@ -421,22 +418,21 @@ function TermsPopup({ onClose, onAgree }: { onClose: () => void; onAgree: () => 
     );
 }
 
+// Daniel and Luc, 3 Dec 2026: "application", short text, the same next steps as the client's email, and a spam folder note.
 function ThankYou({ email, topRef }: { email: string; topRef: React.RefObject<HTMLDivElement | null> }) {
     return (
         <div ref={topRef} className="flex-grow bg-white flex items-center justify-center p-4 py-12 scroll-mt-4">
             <div className="max-w-lg w-full bg-white rounded-2xl shadow-xl p-8 text-center">
                 <div className="w-[72px] h-[72px] bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4"><CheckCircle2 size={38} className="text-green-600" /></div>
-                <h2 className="text-2xl font-bold text-slate-800 mb-1">Thank you!</h2>
-                <p className="font-medium text-slate-800">We&rsquo;ve received your enquiry.</p>
-                <p className="text-slate-600 text-sm mt-1.5 mb-6">A member of our team will contact you within 2 business hours to discuss your requirements and next steps. A copy of the Terms &amp; Conditions you accepted is on its way to <span className="font-medium text-slate-700">{email}</span>.</p>
+                <h2 className="text-2xl font-bold text-slate-800 mb-2">Thank you for submitting your application</h2>
+                <p className="text-slate-600 text-sm mb-5">We&rsquo;ve emailed a copy of the Terms &amp; Conditions you accepted to <span className="font-medium text-slate-700">{email}</span>.</p>
                 <div className="text-left p-4 bg-blue-50 border border-blue-100 rounded-xl text-sm text-slate-700">
                     <b className="text-slate-800">What happens next?</b>
                     <ol className="list-decimal pl-5 mt-2 space-y-1">
-                        <li>A short consultation call</li>
-                        <li>We confirm your tax needs and fees</li>
-                        <li>You receive your onboarding link. You&rsquo;ve already accepted our Terms &amp; Conditions, so there&rsquo;s nothing extra to sign.</li>
+                        {TAX_ENQUIRY_NEXT_STEPS.map(s => <li key={s}>{s}</li>)}
                     </ol>
                 </div>
+                <p className="text-slate-500 text-xs mt-4">If you don&rsquo;t receive an email, please check your spam folder.</p>
                 <a href="https://ttt-tax.co.za" target="_top" className="block w-full mt-6 py-3 px-4 text-slate-600 hover:text-slate-900 font-medium border border-slate-200 rounded-lg hover:bg-slate-50">Go to Homepage</a>
             </div>
         </div>
