@@ -18,7 +18,7 @@ import {
     type SignatureMetadata,
 } from "./lib/loe-pdf";
 import { LOE_DOCUMENT_VERSION } from "./components/LoeTermsContent";
-import { firstProblem, HELP_WITH, INCOME_OTHER, INCOME_TYPES, sourceCodesFor, type TaxEnquiryInput } from "./lib/tax-enquiry";
+import { birthDateFromSaId, firstProblem, HELP_WITH, INCOME_OTHER, INCOME_TYPES, sourceCodesFor, type TaxEnquiryInput } from "./lib/tax-enquiry";
 
 export async function getIndustries() {
     try {
@@ -989,6 +989,8 @@ export async function submitTaxEnquiry(input: TaxEnquiryInput): Promise<TaxEnqui
         extraLeadFields: {
             ttt_firstname: firstName,
             ttt_lastname: surname,
+            // Daniel, 3 Dec 2026: the birth date is the ID number's first 6 digits (left empty when they are not a date).
+            ttt_birthdate: birthDateFromSaId(input.idNumber) || null,
             riivo_incometaxnumber: input.taxNumber || null,
             riivo_incometypes: input.incomeTypes.join(','),
             riivo_sourcecode: codes.length ? codes.join(',') : null,

@@ -130,6 +130,20 @@ export function validSaId(v: string): boolean {
     return v[10] === '0' || v[10] === '1';
 }
 
+/** The birth date in a South African ID number (YYMMDD, the first 6 digits) as YYYY-MM-DD, or '' when those digits are
+ *  not a real date. The 2000s unless that is after today, then the 1900s (Daniel, 3 Dec 2026: a two-digit year above
+ *  this year's is the 1900s; a date later this year counts as the 1900s too, never a birth date in the future). */
+export function birthDateFromSaId(id: string, today: Date = new Date()): string {
+    const m = /^(\d{2})(\d{2})(\d{2})/.exec(id.trim());
+    if (!m) return '';
+    const yy = Number(m[1]), mm = Number(m[2]), dd = Number(m[3]);
+    const todayKey = today.getFullYear() * 10000 + (today.getMonth() + 1) * 100 + today.getDate();
+    const y = ((2000 + yy) * 10000 + mm * 100 + dd > todayKey ? 1900 : 2000) + yy;
+    const d = new Date(Date.UTC(y, mm - 1, dd));
+    if (d.getUTCFullYear() !== y || d.getUTCMonth() !== mm - 1 || d.getUTCDate() !== dd) return '';
+    return `${y}-${m[2]}-${m[3]}`;
+}
+
 export const check = {
     firstName: (v: string) => (!v.trim() ? 'Enter your first name.' : !NAME_RE.test(v.trim()) ? 'First name can only contain letters.' : v.trim().length < 2 ? 'First name must be at least 2 letters.' : ''),
     surname: (v: string) => (!v.trim() ? 'Enter your surname.' : !NAME_RE.test(v.trim()) ? 'Surname can only contain letters.' : v.trim().length < 2 ? 'Surname must be at least 2 letters.' : ''),
