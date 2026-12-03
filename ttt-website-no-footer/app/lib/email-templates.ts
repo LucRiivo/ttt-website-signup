@@ -380,6 +380,8 @@ const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 /** The client's email after a Tax enquiry. The accepted Terms & Conditions PDF goes with it as the attachment. */
 export function buildTaxEnquiryClientHtml(p: { firstName: string; referenceId: string; acceptedAtDisplay: string }): string {
     const b = getServiceBranding("tax");
+    // The white TTT logo in the blue header (Daniel, 3 Dec 2026). EMAIL_LOGO_URL as the other emails, else the live site's copy.
+    const logo = process.env.EMAIL_LOGO_URL || "https://ttt-financial-forms.vercel.app/ttt-logo-white.png";
     const text = "margin:0 0 16px;font-size:14px;color:#333;line-height:1.5;";
     const steps = TAX_ENQUIRY_NEXT_STEPS.map(s => `<li style="margin:0 0 4px;">${esc(s)}</li>`).join("");
     return `
@@ -390,8 +392,8 @@ export function buildTaxEnquiryClientHtml(p: { firstName: string; referenceId: s
         <tr><td align="center">
             <table width="600" cellpadding="0" cellspacing="0" style="background-color:#ffffff;border-radius:8px;overflow:hidden;">
                 <tr><td style="background-color:#0077BB;padding:24px 32px;">
-                    <h1 style="margin:0;color:#ffffff;font-size:20px;">${b.brandName}</h1>
-                    <p style="margin:4px 0 0;color:#cce5ff;font-size:14px;">Thank you for your application</p>
+                    <img src="${logo}" alt="${b.brandName}" height="40" style="display:block;height:40px;width:auto;border:0;" />
+                    <p style="margin:10px 0 0;color:#cce5ff;font-size:14px;">Thank you for your application</p>
                 </td></tr>
                 <tr><td style="padding:32px;">
                     <p style="${text}">Dear ${esc(p.firstName)},</p>
