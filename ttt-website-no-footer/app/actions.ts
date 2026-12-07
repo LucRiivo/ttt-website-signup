@@ -586,6 +586,14 @@ export async function submitTargetData(data: FormSubmitData, serviceType: string
             return { success: true, simulated: true };
         }
 
+        // TTTFG-5925 (Daniel, 7 Dec 2026): a Tax lead with no tax consultant from the link gets TTT Tax Crew
+        // (DYNAMICS_TAX_OWNER_ID) as its tax consultant. Set after the lead-source check above, so a direct
+        // website lead keeps lead source Website.
+        const taxCrewId = process.env.DYNAMICS_TAX_OWNER_ID;
+        if (serviceType.toLowerCase() === 'tax' && taxCrewId && !leadData["riivo_TaxConsultant@odata.bind"]) {
+            leadData["riivo_TaxConsultant@odata.bind"] = `/systemusers(${taxCrewId})`;
+        }
+
         if (marketerOwnerBinding) {
             // The attributed business associate owns the lead; the referrer's
             // inherited owner and the service-type default act as fallbacks.

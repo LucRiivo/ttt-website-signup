@@ -387,12 +387,15 @@ const EMAIL_BRAND_FOOTER_IMAGE = () => process.env.EMAIL_BRAND_FOOTER_IMAGE_URL 
 const EMAIL_DISCLAIMER = "This e-mail and any files transmitted with it may contain information that is confidential, privileged or otherwise protected from disclosure. If you are not an intended recipient of this e-mail, do not duplicate or redistribute it by any means. Please delete it and any attachments and notify the sender that you have received it in error. Unless specifically indicated, this e-mail is not an offer to buy or sell or a solicitation to buy or sell any securities, investment products or other financial product or service. Any views or opinions presented are solely those of the author and do not necessarily represent those of TTT Tax Services.";
 
 /** The client's welcome email after the Tax enquiry (TTTFG-5925). Luc, 7 Dec 2026: TTT's new header and footer, as on the
- *  CRM's client emails (header image, white body, footer image, disclaimer). The optional assistant button shows only
- *  when EMAIL_ASSISTANT_URL is set (label EMAIL_ASSISTANT_LABEL). */
+ *  CRM's client emails (header image, white body, footer image, disclaimer). The Tina button shows by default (Daniel,
+ *  7 Dec 2026), linking to the CRM's riivo_AssistantWhatsAppUrl; EMAIL_ASSISTANT_URL overrides it, "off" hides it,
+ *  EMAIL_ASSISTANT_LABEL changes the label. */
+const EMAIL_ASSISTANT_DEFAULT_URL = "https://wa.me/27764446801?text=Hi%20Tina";
 export function buildTaxEnquiryClientHtml(p: { firstName: string; referenceId: string; acceptedAtDisplay: string }): string {
     const b = getServiceBranding("tax");
     const header = EMAIL_HEADER_IMAGE(), footer = EMAIL_BRAND_FOOTER_IMAGE();
-    const assistantUrl = process.env.EMAIL_ASSISTANT_URL || "";
+    const assistantEnv = (process.env.EMAIL_ASSISTANT_URL || "").trim();
+    const assistantUrl = assistantEnv.toLowerCase() === "off" ? "" : (assistantEnv || EMAIL_ASSISTANT_DEFAULT_URL);
     const assistantLabel = process.env.EMAIL_ASSISTANT_LABEL || "Questions? Ask Tina";
     const font = "font-family:'Roboto',Arial,Helvetica,sans-serif;";
     const text = `margin:0 0 16px;${font}font-size:15px;color:#1f2933;line-height:1.6;`;
