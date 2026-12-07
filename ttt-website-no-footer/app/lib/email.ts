@@ -8,6 +8,8 @@ import {
     buildContactFormTeamHtml,
     buildTaxEnquiryClientHtml,
     getServiceBranding,
+    taxEnquiryAssistantUrl,
+    ASSISTANT_ICON_CID,
     type EmailData,
     type ConsultationData,
     type ContactFormData,
@@ -17,6 +19,8 @@ interface EmailAttachment {
     name: string;
     contentType: string;
     contentBytes: string;
+    /** Inline image shown in the body via <img src="cid:contentId"> instead of as a separate attachment. */
+    contentId?: string;
 }
 
 interface AttachmentSpec {
@@ -47,6 +51,13 @@ async function loadServiceAttachments(serviceType: string): Promise<EmailAttachm
             contentBytes: buffer.toString("base64"),
         };
     }));
+}
+
+/** The white WhatsApp logo on the Tina button (TTTFG-5925, Daniel 7 Dec 2026), sent inline so it shows without
+ *  remote images. */
+async function loadAssistantIcon(): Promise<EmailAttachment> {
+    const buffer = await readFile(path.join(process.cwd(), "public", "email", "whatsapp-white.png"));
+    return { name: "whatsapp.png", contentType: "image/png", contentBytes: buffer.toString("base64"), contentId: ASSISTANT_ICON_CID };
 }
 
 async function getGraphAccessToken(): Promise<string> {
@@ -114,6 +125,7 @@ async function sendEmail(
             name: att.name,
             contentType: att.contentType,
             contentBytes: att.contentBytes,
+            ...(att.contentId ? { isInline: true, contentId: att.contentId } : {}),
         }));
     }
 
@@ -252,7 +264,7 @@ export async function sendSignedLoeEmails(params: {
                 taxEnquiry ? `${branding.brandName}: Thank you for your application` : `${branding.brandName} — Your Signed Letter of Engagement`,
                 clientHtml,
                 branding.replyEmail,
-                [attachment]
+                taxEnquiry && taxEnquiryAssistantUrl() ? [attachment, await loadAssistantIcon()] : [attachment]
             )
         );
     }

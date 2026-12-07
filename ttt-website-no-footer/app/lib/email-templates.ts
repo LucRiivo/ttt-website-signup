@@ -391,18 +391,25 @@ const EMAIL_DISCLAIMER = "This e-mail and any files transmitted with it may cont
  *  7 Dec 2026), linking to the CRM's riivo_AssistantWhatsAppUrl; EMAIL_ASSISTANT_URL overrides it, "off" hides it,
  *  EMAIL_ASSISTANT_LABEL changes the label. */
 const EMAIL_ASSISTANT_DEFAULT_URL = "https://wa.me/27764446801?text=Hi%20Tina";
-export function buildTaxEnquiryClientHtml(p: { firstName: string; referenceId: string; acceptedAtDisplay: string }): string {
+/** Content id of the inline WhatsApp logo that email.ts attaches to the Tax enquiry email. */
+export const ASSISTANT_ICON_CID = "tina-whatsapp-icon";
+/** The Tina button's link, or "" when EMAIL_ASSISTANT_URL is "off". */
+export function taxEnquiryAssistantUrl(): string {
+    const assistantEnv = (process.env.EMAIL_ASSISTANT_URL || "").trim();
+    return assistantEnv.toLowerCase() === "off" ? "" : (assistantEnv || EMAIL_ASSISTANT_DEFAULT_URL);
+}
+export function buildTaxEnquiryClientHtml(p: { firstName: string; referenceId: string; acceptedAtDisplay: string; assistantIconSrc?: string }): string {
     const b = getServiceBranding("tax");
     const header = EMAIL_HEADER_IMAGE(), footer = EMAIL_BRAND_FOOTER_IMAGE();
-    const assistantEnv = (process.env.EMAIL_ASSISTANT_URL || "").trim();
-    const assistantUrl = assistantEnv.toLowerCase() === "off" ? "" : (assistantEnv || EMAIL_ASSISTANT_DEFAULT_URL);
+    const assistantUrl = taxEnquiryAssistantUrl();
+    const iconSrc = p.assistantIconSrc || `cid:${ASSISTANT_ICON_CID}`;
     const assistantLabel = process.env.EMAIL_ASSISTANT_LABEL || "Questions? Ask Tina";
     const font = "font-family:'Roboto',Arial,Helvetica,sans-serif;";
     const text = `margin:0 0 16px;${font}font-size:15px;color:#1f2933;line-height:1.6;`;
     const steps = TAX_ENQUIRY_NEXT_STEPS.map(s => `<li style="margin:0 0 6px;">${esc(s)}</li>`).join("");
     const assistant = assistantUrl ? `
                 <tr><td align="center" style="padding:20px 32px;border-top:1px solid #e5e7eb;">
-                    <a href="${esc(assistantUrl)}" style="display:inline-block;padding:12px 28px;background-color:#0b7a1e;color:#ffffff;${font}font-size:15px;font-weight:700;text-decoration:none;border-radius:6px;">${esc(assistantLabel)}</a>
+                    <a href="${esc(assistantUrl)}" style="display:inline-block;padding:12px 28px;background-color:#0b7a1e;color:#ffffff;${font}font-size:15px;font-weight:700;text-decoration:none;border-radius:6px;"><img src="${esc(iconSrc)}" width="20" height="20" alt="WhatsApp" style="display:inline-block;width:20px;height:20px;border:0;vertical-align:middle;margin:-3px 8px 0 0;">${esc(assistantLabel)}</a>
                 </td></tr>` : "";
     return `
 <!DOCTYPE html>
