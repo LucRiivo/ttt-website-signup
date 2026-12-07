@@ -379,39 +379,53 @@ export const TAX_ENQUIRY_NEXT_STEPS = [
 const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 /** The client's email after a Tax enquiry. The accepted Terms & Conditions PDF goes with it as the attachment. */
+/** TTT's branded email images and wording, the same ones the CRM's "Build Branded HTML Email" flow uses (Dataverse env
+ *  vars riivo_EmailHeaderImageUrl, riivo_EmailFooterImageUrl, riivo_EmailDisclaimerHtml). Each can be set per Vercel
+ *  environment; the defaults are TTT's live images. */
+const EMAIL_HEADER_IMAGE = () => process.env.EMAIL_HEADER_IMAGE_URL || "https://tttassets.blob.core.windows.net/assets/header_1.png";
+const EMAIL_BRAND_FOOTER_IMAGE = () => process.env.EMAIL_BRAND_FOOTER_IMAGE_URL || "https://tttassets.blob.core.windows.net/assets/Footer_1.png";
+const EMAIL_DISCLAIMER = "This e-mail and any files transmitted with it may contain information that is confidential, privileged or otherwise protected from disclosure. If you are not an intended recipient of this e-mail, do not duplicate or redistribute it by any means. Please delete it and any attachments and notify the sender that you have received it in error. Unless specifically indicated, this e-mail is not an offer to buy or sell or a solicitation to buy or sell any securities, investment products or other financial product or service. Any views or opinions presented are solely those of the author and do not necessarily represent those of TTT Tax Services.";
+
+/** The client's welcome email after the Tax enquiry (TTTFG-5925). Luc, 7 Dec 2026: TTT's new header and footer, as on the
+ *  CRM's client emails (header image, white body, footer image, disclaimer). The optional assistant button shows only
+ *  when EMAIL_ASSISTANT_URL is set (label EMAIL_ASSISTANT_LABEL). */
 export function buildTaxEnquiryClientHtml(p: { firstName: string; referenceId: string; acceptedAtDisplay: string }): string {
     const b = getServiceBranding("tax");
-    // The white TTT logo in the blue header (Daniel, 3 Dec 2026). EMAIL_LOGO_URL as the other emails, else the live site's copy.
-    const logo = process.env.EMAIL_LOGO_URL || "https://ttt-financial-forms.vercel.app/ttt-logo-white.png";
-    const text = "margin:0 0 16px;font-size:14px;color:#333;line-height:1.5;";
-    const steps = TAX_ENQUIRY_NEXT_STEPS.map(s => `<li style="margin:0 0 4px;">${esc(s)}</li>`).join("");
+    const header = EMAIL_HEADER_IMAGE(), footer = EMAIL_BRAND_FOOTER_IMAGE();
+    const assistantUrl = process.env.EMAIL_ASSISTANT_URL || "";
+    const assistantLabel = process.env.EMAIL_ASSISTANT_LABEL || "Questions? Ask Tina";
+    const font = "font-family:'Roboto',Arial,Helvetica,sans-serif;";
+    const text = `margin:0 0 16px;${font}font-size:15px;color:#1f2933;line-height:1.6;`;
+    const steps = TAX_ENQUIRY_NEXT_STEPS.map(s => `<li style="margin:0 0 6px;">${esc(s)}</li>`).join("");
+    const assistant = assistantUrl ? `
+                <tr><td align="center" style="padding:20px 32px;border-top:1px solid #e5e7eb;">
+                    <a href="${esc(assistantUrl)}" style="display:inline-block;padding:12px 28px;background-color:#0b7a1e;color:#ffffff;${font}font-size:15px;font-weight:700;text-decoration:none;border-radius:6px;">${esc(assistantLabel)}</a>
+                </td></tr>` : "";
     return `
 <!DOCTYPE html>
-<html><head><meta charset="utf-8"></head>
-<body style="margin:0;padding:0;font-family:Arial,Helvetica,sans-serif;background-color:#f4f4f4;">
-    <table width="100%" cellpadding="0" cellspacing="0" style="background-color:#f4f4f4;padding:20px 0;">
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;padding:0;background-color:#f4f5f7;">
+    <table width="100%" cellpadding="0" cellspacing="0" style="background-color:#f4f5f7;padding:20px 0;">
         <tr><td align="center">
-            <table width="600" cellpadding="0" cellspacing="0" style="background-color:#ffffff;border-radius:8px;overflow:hidden;">
-                <tr><td style="background-color:#0077BB;padding:24px 32px;">
-                    <img src="${logo}" alt="${b.brandName}" height="40" style="display:block;height:40px;width:auto;border:0;" />
-                    <p style="margin:10px 0 0;color:#cce5ff;font-size:14px;">Welcome to ${b.brandName}</p>
+            <table width="600" cellpadding="0" cellspacing="0" style="width:600px;max-width:100%;background-color:#ffffff;border-radius:10px;overflow:hidden;">
+                <tr><td style="padding:0;line-height:0;border-bottom:3px solid #F07D00;">
+                    <img src="${esc(header)}" alt="${esc(b.brandName)}" width="600" style="display:block;width:100%;max-width:600px;height:auto;border:0;" />
                 </td></tr>
-                <tr><td style="padding:32px;">
-                    <p style="${text}">Dear ${esc(p.firstName)},</p>
-                    <p style="margin:0 0 16px;font-size:18px;color:#0077BB;font-weight:600;">Welcome to ${b.brandName}!</p>
-                    <p style="${text}">Thank you for signing up with ${b.brandName}, and for agreeing to our Terms and Conditions. We're delighted to have you with us. A copy of the Terms and Conditions you accepted is attached for your records.</p>
-                    <p style="${text}">Here is what happens now that you have signed up on our website:</p>
-                    <table width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px;background-color:#eff6ff;border:1px solid #dbeafe;border-radius:8px;">
-                        <tr><td style="padding:16px 20px;font-size:14px;color:#333;line-height:1.5;">
-                            <strong>What happens next?</strong>
-                            <ol style="margin:8px 0 0;padding-left:20px;">${steps}</ol>
-                        </td></tr>
-                    </table>
+                <tr><td style="padding:32px 32px 12px;">
+                    <p style="${text}">Hi ${esc(p.firstName)},</p>
+                    <p style="${text}">Welcome to <strong>${esc(b.brandName)}</strong>, and thank you for signing up and agreeing to our Terms and Conditions. A copy of what you accepted is attached for your records.</p>
+                    <p style="${text}">Here is what happens next:</p>
+                    <ol style="margin:0 0 16px;padding-left:22px;${font}font-size:15px;color:#1f2933;line-height:1.6;">${steps}</ol>
                     <p style="${text}">We look forward to working with you.</p>
-                    <p style="margin:24px 0 4px;font-size:14px;color:#333;">Kind regards,</p>
-                    <p style="margin:0 0 4px;font-size:14px;color:#333;font-weight:600;">${b.brandName}</p>
-                    <p style="margin:0;font-size:13px;color:#555;">Tel: ${b.phone} | Email: <a href="mailto:${b.replyEmail}" style="color:#0077BB;">${b.replyEmail}</a></p>
+                    <p style="margin:24px 0 2px;${font}font-size:15px;color:#1f2933;font-weight:700;">Team TTT</p>
+                    <p style="margin:0 0 20px;${font}font-size:14px;color:#6b7280;">TTT Financial Group</p>
+                </td></tr>${assistant}
+                <tr><td style="padding:0;line-height:0;border-top:3px solid #F07D00;">
+                    <img src="${esc(footer)}" alt="TTT Financial Group: ${esc(b.phone)}, ${esc(b.replyEmail)}" width="600" style="display:block;width:100%;max-width:600px;height:auto;border:0;" />
                 </td></tr>
+            </table>
+            <table width="600" cellpadding="0" cellspacing="0" style="width:600px;max-width:100%;">
+                <tr><td style="padding:16px 24px;${font}font-size:11px;color:#8a94a3;line-height:1.5;text-align:center;">${EMAIL_DISCLAIMER}</td></tr>
             </table>
         </td></tr>
     </table>
