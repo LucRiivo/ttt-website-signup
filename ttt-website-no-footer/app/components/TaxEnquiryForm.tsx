@@ -99,7 +99,6 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
             show('branchCode', check.branchCode(d.branchCode, anyBank(d)))].every(Boolean);
         return show('acceptedTerms', d.acceptedTerms ? '' : 'Tick this box to accept the Terms & Conditions.');
     };
-    const scrollUp = () => top.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     /** Next, Back and the step bar never move the page (Daniel, 2 Dec 2026). Only when the top of the form is out of
      *  sight (a phone, after Next at the bottom of a long step) does it come back into view. Inside the WordPress iframe
      *  the observer still sees the visitor's window, so this works there too. */
@@ -113,6 +112,9 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
         io.observe(el);
     };
     const go = (n: number) => { setStep(n); setFailed(''); revealTop(); };
+    /** Submit keeps the page where it was too (Daniel, 7 Dec 2026): the thank-you or duplicate screen moves the page only
+     *  when its top is out of sight. Runs after the screen has rendered, so the ref holds the new screen. */
+    useEffect(() => { if (done || duplicate) revealTop(); }, [done, duplicate]); // eslint-disable-line react-hooks/exhaustive-deps
     /** After a failed Next or Submit: the first answer with a problem comes into view (on a phone the Next button is far
      *  below it) and takes the focus, so the visitor sees what to fix. */
     const showFirstProblem = () => setTimeout(() => {
@@ -137,9 +139,9 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
         setBusy(true); setFailed('');
         try {
             const r = await submitTaxEnquiry({ ...d, userAgent: navigator.userAgent });
-            if ('duplicate' in r && r.duplicate) { setDuplicate(r.duplicate); scrollUp(); return; }
+            if ('duplicate' in r && r.duplicate) { setDuplicate(r.duplicate); return; }
             if (!r.success) { setFailed(r.error || 'Your enquiry was not sent. Please try again.'); return; }
-            setDone(true); notifyOnboardingSubmitted('tax'); scrollUp();
+            setDone(true); notifyOnboardingSubmitted('tax');
         } catch (e) {
             console.error('Tax enquiry failed:', e);
             setFailed('Your enquiry was not sent. Please try again, or email info@ttt-tax.co.za.');
@@ -174,7 +176,7 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
         set('incomeTypes', list);
     };
 
-    if (duplicate) return <Duplicate own={duplicate === 'own-code'} onBack={() => setDuplicate(null)} />;
+    if (duplicate) return <Duplicate own={duplicate === 'own-code'} onBack={() => setDuplicate(null)} topRef={top} />;
     if (done) return <ThankYou email={d.email} topRef={top} />;
 
     return (
@@ -442,9 +444,9 @@ function ThankYou({ email, topRef }: { email: string; topRef: React.RefObject<HT
     );
 }
 
-function Duplicate({ own, onBack }: { own: boolean; onBack: () => void }) {
+function Duplicate({ own, onBack, topRef }: { own: boolean; onBack: () => void; topRef: React.RefObject<HTMLDivElement | null> }) {
     return (
-        <div className="flex-grow bg-white flex items-center justify-center p-4 py-16">
+        <div ref={topRef} className="flex-grow bg-white flex items-center justify-center p-4 py-16">
             <div className="max-w-lg w-full bg-white rounded-2xl shadow-xl p-8 text-center">
                 <div className={`w-20 h-20 ${own ? 'bg-amber-100' : 'bg-blue-100'} rounded-full flex items-center justify-center mx-auto mb-6`}>
                     {own ? <Share2 size={36} className="text-amber-600" /> : <Info size={36} className="text-[#0077BB]" />}</div>
