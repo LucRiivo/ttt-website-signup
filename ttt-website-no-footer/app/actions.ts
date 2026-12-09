@@ -18,6 +18,7 @@ import {
     type SignatureMetadata,
 } from "./lib/loe-pdf";
 import { LOE_DOCUMENT_VERSION } from "./components/LoeTermsContent";
+import type { DuplicateKind } from "./lib/duplicate-text";
 import { birthDateFromSaId, firstProblem, HELP_WITH, INCOME_OTHER, INCOME_TYPES, sourceCodesFor, type TaxEnquiryInput } from "./lib/tax-enquiry";
 
 export async function getIndustries() {
@@ -106,6 +107,13 @@ async function saveLead(leadData: Record<string, unknown>, existingLeadId?: stri
     try {
         return await write();
     } catch (err) {
+        // The Existing Contact link ships with 2Tables (9 Dec 2026): where it is not there yet the lead is still saved,
+        // unlinked, so a consultant links it by hand.
+        if ("riivo_ExistingContact@odata.bind" in leadData && /existingcontact/i.test(err instanceof Error ? err.message : String(err))) {
+            console.warn("Existing Contact column not present in this environment: lead saved without the link.");
+            delete leadData["riivo_ExistingContact@odata.bind"];
+            return await saveLead(leadData, existingLeadId);
+        }
         if (!isAttributionSchemaError(err)) throw err;
         console.warn("Lead-source schema not present in this environment — retrying without the attribution fields.");
         delete leadData.riivo_marketerattribution;
@@ -115,48 +123,57 @@ async function saveLead(leadData: Record<string, unknown>, existingLeadId?: stri
     }
 }
 
-type DuplicateLookupResult = { isDuplicate: false } | { isDuplicate: true; referralCodeOnFile: string | null };
 
-async function findDuplicateLead(rawEmail: string): Promise<DuplicateLookupResult> {
+type DuplicateLookupResult =
+    | { isDuplicate: false; existingContactId: string | null }
+    | { isDuplicate: true; kind: 'client' | 'lead'; referralCodeOnFile: string | null };
+
+/** The contact's Client Type (riivo_clienttypenew) value for each lead type, as the Convert flow maps it. */
+const CLIENT_TYPE_FOR_LEAD_TYPE: Record<number, string> = { 100000000: '0', 100000001: '1', 463630001: '2', 463630002: '3' };
+
+/** Daniel, 9 Dec 2026 (TTTFG-5925): a signup is a duplicate only for the SAME service. An existing client signing up for
+ *  another service (an accounting client asking for Tax) is let through and linked to their contact, which the Convert
+ *  flow then adopts (their values win, blanks filled, differences on the Review contact task). Before, any active contact
+ *  or any lead ever made with the email was blocked, whatever the service. */
+async function findDuplicateLead(rawEmail: string, leadType: number): Promise<DuplicateLookupResult> {
     const email = rawEmail.trim().toLowerCase();
-    if (!email) return { isDuplicate: false };
-    if (!process.env.DYNAMICS_CLIENT_ID) return { isDuplicate: false };
+    if (!email) return { isDuplicate: false, existingContactId: null };
+    if (!process.env.DYNAMICS_CLIENT_ID) return { isDuplicate: false, existingContactId: null };
     // Not URL-encoded here: getRecords encodes the query (and its "+"), so encoding twice would search for "%2B".
     const escaped = email.replace(/'/g, "''");
 
     let referralCodeOnFile: string | null = null;
-    let matched = false;
+    let existingContactId: string | null = null;
 
     try {
         const contactRes = await getRecords(
             'contacts',
-            `?$select=contactid,riivo_referralcode&$filter=emailaddress1 eq '${escaped}' and statecode eq 0&$top=1`
+            `?$select=contactid,riivo_referralcode,riivo_clienttypenew&$filter=emailaddress1 eq '${escaped}' and statecode eq 0&$orderby=createdon asc&$top=1`
         );
         const contact = contactRes.success && contactRes.value && contactRes.value[0];
         if (contact) {
-            matched = true;
+            existingContactId = String(contact.contactid);
             const code = typeof contact.riivo_referralcode === 'string' ? contact.riivo_referralcode.trim() : '';
             referralCodeOnFile = code || null;
+            const types = String(contact.riivo_clienttypenew ?? '').split(',').map(s => s.trim()).filter(Boolean);
+            const wanted = CLIENT_TYPE_FOR_LEAD_TYPE[leadType];
+            if (wanted && types.includes(wanted)) return { isDuplicate: true, kind: 'client', referralCodeOnFile };
         }
     } catch (err) {
         console.error("Duplicate lookup (contacts) failed:", err);
     }
 
-    if (!matched) {
-        try {
-            const leadRes = await getRecords(
-                'new_leads',
-                `?$select=new_leadid&$filter=ttt_email eq '${escaped}'&$top=1`
-            );
-            if (leadRes.success && leadRes.value && leadRes.value[0]) {
-                matched = true;
-            }
-        } catch (err) {
-            console.error("Duplicate lookup (new_leads) failed:", err);
-        }
+    try {
+        const leadRes = await getRecords(
+            'new_leads',
+            `?$select=new_leadid&$filter=ttt_email eq '${escaped}' and riivo_leadtype eq ${leadType} and statecode eq 0&$top=1`
+        );
+        if (leadRes.success && leadRes.value && leadRes.value[0]) return { isDuplicate: true, kind: 'lead', referralCodeOnFile };
+    } catch (err) {
+        console.error("Duplicate lookup (new_leads) failed:", err);
     }
 
-    return matched ? { isDuplicate: true, referralCodeOnFile } : { isDuplicate: false };
+    return { isDuplicate: false, existingContactId };
 }
 
 // TTTFG-5925 (Luc and Daniel, 3 Dec 2026): on the Tax enquiry a tax consultant can share the same ?marketer= link. They
@@ -370,23 +387,6 @@ export async function submitTargetData(data: FormSubmitData, serviceType: string
 }) {
     console.log(`Submitting data for service: ${serviceType}`);
 
-    if (!options?.existingLeadId && data.email) {
-        const dup = await findDuplicateLead(data.email);
-        if (dup.isDuplicate) {
-            const enteredCode = (data.referralCode || '').trim().toLowerCase();
-            const ownCode = (dup.referralCodeOnFile || '').trim().toLowerCase();
-            const matchesOwnCode = enteredCode.length > 0 && ownCode.length > 0 && enteredCode === ownCode;
-            console.log(`Duplicate signup blocked for ${data.email} (reason: ${matchesOwnCode ? 'own-code' : 'generic'}).`);
-            return { success: false as const, duplicate: matchesOwnCode ? ('own-code' as const) : ('generic' as const) };
-        }
-    }
-
-    let description = `Service Type: ${serviceType}\n\n`;
-
-    const riivo_clienttype = data.clientType !== undefined ? data.clientType : 0;
-    // Provisional — re-stamped below once the referrer and marketer lookups have
-    // resolved, since only then is the route known.
-    const riivo_leadsource = LEAD_SOURCE_WEBSITE;
     let riivo_leadtype = 100000000;
 
     const st = serviceType.toLowerCase();
@@ -399,6 +399,28 @@ export async function submitTargetData(data: FormSubmitData, serviceType: string
     } else if (st === 'insurance') {
         riivo_leadtype = 463630002;
     }
+
+    let existingContactId: string | null = null;
+    if (!options?.existingLeadId && data.email) {
+        const dup = await findDuplicateLead(data.email, riivo_leadtype);
+        if (dup.isDuplicate) {
+            const enteredCode = (data.referralCode || '').trim().toLowerCase();
+            const ownCode = (dup.referralCodeOnFile || '').trim().toLowerCase();
+            const matchesOwnCode = enteredCode.length > 0 && ownCode.length > 0 && enteredCode === ownCode;
+            const kind: DuplicateKind = matchesOwnCode ? 'own-code' : dup.kind;
+            console.log(`Duplicate signup blocked for ${data.email} (${serviceType}, reason: ${kind}).`);
+            return { success: false as const, duplicate: kind };
+        }
+        existingContactId = dup.existingContactId;
+        if (existingContactId) console.log(`Existing client ${existingContactId} signing up for ${serviceType}: lead linked to the contact.`);
+    }
+
+    let description = `Service Type: ${serviceType}\n\n`;
+
+    const riivo_clienttype = data.clientType !== undefined ? data.clientType : 0;
+    // Provisional — re-stamped below once the referrer and marketer lookups have
+    // resolved, since only then is the route known.
+    const riivo_leadsource = LEAD_SOURCE_WEBSITE;
 
     let _riivo_industry_lookup_value = data.industry || null;
     let leadData: Record<string, unknown> = {};
@@ -579,6 +601,8 @@ export async function submitTargetData(data: FormSubmitData, serviceType: string
     }
 
     if (options?.extraLeadFields) Object.assign(leadData, options.extraLeadFields);
+    // The client this lead already belongs to: converting it adds the service to that contact (TTTFG-5925, 9 Dec 2026).
+    if (existingContactId) leadData["riivo_ExistingContact@odata.bind"] = `/contacts(${existingContactId})`;
 
     try {
         if (!process.env.DYNAMICS_CLIENT_ID) {
@@ -948,7 +972,7 @@ export async function signLoE(input: SignLoeInput): Promise<SignLoeResult> {
 // as a note, the bot told, the client sent a copy), without a drawn signature and without bank details. The lead itself
 // is made by submitTargetData, so the duplicate check, referral codes, the business associate's magic link and the owner
 // all work as on the old Tax form.
-type TaxEnquiryResult = { success: true; simulated?: boolean } | { success: false; duplicate?: 'own-code' | 'generic'; error?: string };
+type TaxEnquiryResult = { success: true; simulated?: boolean } | { success: false; duplicate?: DuplicateKind; error?: string };
 
 export async function submitTaxEnquiry(input: TaxEnquiryInput): Promise<TaxEnquiryResult> {
     const problem = firstProblem(input);

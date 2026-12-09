@@ -16,6 +16,7 @@ import { getServiceBranding, TAX_ENQUIRY_NEXT_STEPS } from '@/app/lib/email-temp
 const TAX_BRAND = getServiceBranding('tax');
 import { getIndustries, getTaxLinkPeople, submitTaxEnquiry } from '../actions';
 import { notifyOnboardingSubmitted, notifyTaxFormOpen } from '@/app/lib/embed-events';
+import { duplicateText, type DuplicateKind } from '@/app/lib/duplicate-text';
 import { ACCOUNT_TYPES, anyBank, check, CLIENT_TYPES, COMMON_INDUSTRIES, HELP_WITH, INCOME_NOT_SURE, INCOME_OTHER, INCOME_TYPES, SA_BANKS, SERVICES, type TaxEnquiryInput } from '@/app/lib/tax-enquiry';
 
 const STEPS = ['Your details', 'Your income', 'Service', 'About you', 'Confirm'] as const;
@@ -44,7 +45,7 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
     const [busy, setBusy] = useState(false);
     const [failed, setFailed] = useState('');
     const [done, setDone] = useState(false);
-    const [duplicate, setDuplicate] = useState<null | 'own-code' | 'generic'>(null);
+    const [duplicate, setDuplicate] = useState<null | DuplicateKind>(null);
     const top = useRef<HTMLDivElement>(null);
 
     useEffect(() => { getIndustries().then(setIndustries).catch(console.error); }, []);
@@ -176,7 +177,7 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
         set('incomeTypes', list);
     };
 
-    if (duplicate) return <Duplicate own={duplicate === 'own-code'} onBack={() => setDuplicate(null)} topRef={top} />;
+    if (duplicate) return <Duplicate kind={duplicate} email={d.email} onBack={() => setDuplicate(null)} topRef={top} />;
     if (done) return <ThankYou email={d.email} topRef={top} />;
 
     return (
@@ -445,16 +446,16 @@ function ThankYou({ email, topRef }: { email: string; topRef: React.RefObject<HT
     );
 }
 
-function Duplicate({ own, onBack, topRef }: { own: boolean; onBack: () => void; topRef: React.RefObject<HTMLDivElement | null> }) {
+function Duplicate({ kind, email, onBack, topRef }: { kind: DuplicateKind; email: string; onBack: () => void; topRef: React.RefObject<HTMLDivElement | null> }) {
+    const own = kind === 'own-code';
+    const text = duplicateText(kind, email, 'tax');
     return (
         <div ref={topRef} className="flex-grow bg-white flex items-center justify-center p-4 py-16">
             <div className="max-w-lg w-full bg-white rounded-2xl shadow-xl p-8 text-center">
                 <div className={`w-20 h-20 ${own ? 'bg-amber-100' : 'bg-blue-100'} rounded-full flex items-center justify-center mx-auto mb-6`}>
                     {own ? <Share2 size={36} className="text-amber-600" /> : <Info size={36} className="text-[#0077BB]" />}</div>
-                <h2 className="text-2xl font-bold text-slate-800 mb-3">{own ? 'That’s your own referral code' : 'You’re already signed up'}</h2>
-                <p className="text-slate-600 mb-2 leading-relaxed">{own
-                    ? 'That’s your referral code, and you’re already signed up with us! To earn the cash reward, share your code with friends and family; their signup gets credited to you.'
-                    : 'You’re already signed up with us. If you need to update your details or have a question, please get in touch using one of the options below.'}</p>
+                <h2 className="text-2xl font-bold text-slate-800 mb-3">{text.title}</h2>
+                <p className="text-slate-600 mb-2 leading-relaxed">{text.body}</p>
                 <div className="mt-6 mb-8 p-5 bg-slate-50 border border-slate-200 rounded-xl text-left space-y-2">
                     <a href="https://wa.me/27764446801" target="_blank" rel="noreferrer" className="flex items-center gap-3 text-slate-700 hover:text-[#0077BB]"><Phone size={18} className="text-[#25D366]" /><span className="font-medium">WhatsApp +27 76 444 6801</span></a>
                     <a href="mailto:info@ttt-tax.co.za" className="flex items-center gap-3 text-slate-700 hover:text-[#0077BB]"><Mail size={18} className="text-[#0077BB]" /><span className="font-medium">info@ttt-tax.co.za</span></a>

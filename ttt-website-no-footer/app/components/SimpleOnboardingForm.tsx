@@ -21,6 +21,7 @@ import {
 import { PopupModal } from 'react-calendly';
 import FormInput from './ui/FormInput';
 import { getBrandAssociates, getIndustries, submitTargetData } from '../actions';
+import { duplicateText, type DuplicateKind } from '@/app/lib/duplicate-text';
 
 interface SimpleOnboardingFormProps {
     serviceType: string;
@@ -35,7 +36,7 @@ export default function SimpleOnboardingForm({ serviceType, onBack }: SimpleOnbo
     const [loeLeadId, setLoeLeadId] = useState<string | null>(null);
     const [loeToken, setLoeToken] = useState<string | null>(null);
     const [loeDeferred, setLoeDeferred] = useState(false);
-    const [duplicateBlock, setDuplicateBlock] = useState<null | 'own-code' | 'generic'>(null);
+    const [duplicateBlock, setDuplicateBlock] = useState<null | DuplicateKind>(null);
 
     useEffect(() => {
         if (typeof document !== 'undefined') {
@@ -144,6 +145,7 @@ export default function SimpleOnboardingForm({ serviceType, onBack }: SimpleOnbo
 
     if (duplicateBlock) {
         const isOwnCode = duplicateBlock === 'own-code';
+        const text = duplicateText(duplicateBlock, formData.email, serviceType);
         return (
             <div className="flex-grow bg-white flex items-center justify-center p-4 py-16">
                 <div className="max-w-lg w-full bg-white rounded-2xl shadow-xl p-8 text-center animate-in fade-in zoom-in duration-300">
@@ -153,17 +155,9 @@ export default function SimpleOnboardingForm({ serviceType, onBack }: SimpleOnbo
                             : <Info size={36} className="text-[#0077BB]" />}
                     </div>
                     <h2 className="text-2xl font-bold text-slate-800 mb-3">
-                        {isOwnCode ? "That's your own referral code" : "You're already signed up"}
+                        {text.title}
                     </h2>
-                    {isOwnCode ? (
-                        <p className="text-slate-600 mb-2 leading-relaxed">
-                            That&rsquo;s <span className="font-semibold">your</span> referral code, and you&rsquo;re already signed up with us! To earn the cash reward, share your code with friends and family; their signup gets credited to you.
-                        </p>
-                    ) : (
-                        <p className="text-slate-600 mb-2 leading-relaxed">
-                            You&rsquo;re already signed up with us. If you need to update your details or have a question, please get in touch using one of the options below.
-                        </p>
-                    )}
+                    <p className="text-slate-600 mb-2 leading-relaxed">{text.body}</p>
                     <div className="mt-6 mb-8 p-5 bg-slate-50 border border-slate-200 rounded-xl text-left">
                         <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 mb-3">
                             {isOwnCode ? 'Questions? Get in touch' : 'Get in touch'}
