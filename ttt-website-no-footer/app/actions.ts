@@ -336,6 +336,8 @@ export async function submitContactForm(data: {
 }
 
 interface FormSubmitData {
+    /** Daniel, 9 Dec 2026: the WhatsApp opt-in tick (riivo_whatsappoptin). Left unset by a form's background save. */
+    whatsappOptIn?: boolean;
     companyName?: string;
     vatNumber?: string;
     payeNumber?: string;
@@ -622,6 +624,7 @@ export async function submitTargetData(data: FormSubmitData, serviceType: string
     }
 
     if (options?.extraLeadFields) Object.assign(leadData, options.extraLeadFields);
+    if (data.whatsappOptIn !== undefined) leadData.riivo_whatsappoptin = data.whatsappOptIn;
     // The client this lead already belongs to: converting it adds the service to that contact (TTTFG-5925, 9 Dec 2026).
     if (existingContactId) leadData["riivo_ExistingContact@odata.bind"] = `/contacts(${existingContactId})`;
 
@@ -1036,6 +1039,7 @@ export async function submitTaxEnquiry(input: TaxEnquiryInput): Promise<TaxEnqui
         referralCode: input.referralCode.trim() || undefined,
         referralSource: input.referralSource.trim() || undefined,
         marketerSlug: input.marketerSlug.trim() || undefined,
+        whatsappOptIn: input.whatsappOptIn === true,
     }, 'tax', {
         sendEmails: false,
         skipLoeLink: true,

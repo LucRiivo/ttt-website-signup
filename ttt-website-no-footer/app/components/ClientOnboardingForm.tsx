@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { notifyOnboardingSubmitted } from '@/app/lib/embed-events';
 import {
     Building2,
@@ -21,6 +21,7 @@ import FileUploadField from './ui/FileUploadField';
 import ServiceCheckbox from './ui/ServiceCheckbox';
 import { submitTargetData } from '../actions';
 import { duplicateText, type DuplicateKind } from '@/app/lib/duplicate-text';
+import WhatsAppOptIn from './ui/WhatsAppOptIn';
 
 interface ClientOnboardingFormProps {
     onBack?: () => void;
@@ -32,6 +33,7 @@ export default function ClientOnboardingForm({ onBack }: ClientOnboardingFormPro
     const [currentStep, setCurrentStep] = useState(1);
     const [submitted, setSubmitted] = useState(false);
     const [duplicate, setDuplicate] = useState<null | DuplicateKind>(null);
+    const [whatsappOptIn, setWhatsappOptIn] = useState(false);
     const [loading, setLoading] = useState(false);
     const [leadCreated, setLeadCreated] = useState(false);
     const [backgroundLeadId, setBackgroundLeadId] = useState<string | null>(null);
@@ -119,8 +121,14 @@ export default function ClientOnboardingForm({ onBack }: ClientOnboardingFormPro
         }));
     };
 
-    const createLeadInBackground = async () => {
-        if (leadCreated) return;
+    // Daniel, 9 Dec 2026: Submit waits for this save. Before, a quick Submit ran while it was still saving, so the final
+    // save made a second lead (or, with the duplicate check, stopped the person as "already have your enquiry").
+    const backgroundSave = useRef<Promise<string | null> | null>(null);
+    const createLeadInBackground = () => {
+        if (leadCreated || backgroundSave.current) return;
+        backgroundSave.current = saveLeadInBackground();
+    };
+    const saveLeadInBackground = async (): Promise<string | null> => {
         try {
             const result = await submitTargetData({
                 clientType: formData.clientType ? parseInt(formData.clientType) : undefined,
@@ -133,10 +141,12 @@ export default function ClientOnboardingForm({ onBack }: ClientOnboardingFormPro
             setLeadCreated(true);
             if (result.dynamicsId) {
                 setBackgroundLeadId(result.dynamicsId);
+                return result.dynamicsId;
             }
         } catch (error) {
             console.error("Error creating lead in background:", error);
         }
+        return null;
     };
 
     const isStep1Valid = () => {
@@ -170,6 +180,7 @@ export default function ClientOnboardingForm({ onBack }: ClientOnboardingFormPro
         setIsConfirmOpen(false);
         setLoading(true);
         try {
+            const leadId = backgroundLeadId ?? (backgroundSave.current ? await backgroundSave.current : null);
             const result = await submitTargetData({
                 clientType: formData.clientType ? parseInt(formData.clientType) : undefined,
                 companyName: isIndividual ? undefined : formData.companyName || undefined,
@@ -179,8 +190,9 @@ export default function ClientOnboardingForm({ onBack }: ClientOnboardingFormPro
                 phone: formData.phone,
                 notes: formData.notes || undefined,
                 services: formData.services,
+                whatsappOptIn,
                 files: formData.files
-            }, 'accounting', backgroundLeadId ? { existingLeadId: backgroundLeadId } : undefined);
+            }, 'accounting', leadId ? { existingLeadId: leadId } : undefined);
             // Daniel, 9 Dec 2026: a duplicate was shown as "submitted" though nothing was saved; now it says what matched.
             if (result && 'duplicate' in result && result.duplicate) { setDuplicate(result.duplicate); return; }
             setSubmitted(true);
@@ -228,7 +240,7 @@ export default function ClientOnboardingForm({ onBack }: ClientOnboardingFormPro
                     </p>
                     <div className="space-y-3">
                         <button
-                            onClick={() => { setSubmitted(false); setCurrentStep(1); setLeadCreated(false); setBackgroundLeadId(null); setFormData({ clientType: '', companyName: '', fullName: '', email: '', phone: '', notes: '', retainerNotes: '', services: { companyRegistration: false, vatRegistration: false, payeRegistration: false, publicOfficesRegistration: false, financialStatements: false, otherRegistration: false, otherRegistrationDescription: '', fullAccountingRetainer: false, managementAccountsQuarterly: false, finalYearEndAccounts: false, companyTaxReturn: false, companyProvisionalReturn: false, personalTaxReturns: false, personalProvisionalReturn: false, cipcAnnualReturn: false }, files: [] }); }}
+                            onClick={() => { setSubmitted(false); setCurrentStep(1); setLeadCreated(false); setBackgroundLeadId(null); backgroundSave.current = null; setWhatsappOptIn(false); setFormData({ clientType: '', companyName: '', fullName: '', email: '', phone: '', notes: '', retainerNotes: '', services: { companyRegistration: false, vatRegistration: false, payeRegistration: false, publicOfficesRegistration: false, financialStatements: false, otherRegistration: false, otherRegistrationDescription: '', fullAccountingRetainer: false, managementAccountsQuarterly: false, finalYearEndAccounts: false, companyTaxReturn: false, companyProvisionalReturn: false, personalTaxReturns: false, personalProvisionalReturn: false, cipcAnnualReturn: false }, files: [] }); }}
                             className="w-full py-3 px-4 bg-[#0077BB] hover:bg-[#0066a1] text-white rounded-lg font-medium transition-colors shadow-lg shadow-blue-900/20"
                         >
                             Submit Another Application
@@ -611,6 +623,8 @@ export default function ClientOnboardingForm({ onBack }: ClientOnboardingFormPro
                                         value={formData.notes}
                                         onChange={handleInputChange}
                                     ></textarea>
+
+                                    <WhatsAppOptIn className="mt-5" checked={whatsappOptIn} onChange={setWhatsappOptIn} />
 
                                     <div className="mt-8 bg-blue-50 p-4 rounded-lg border border-blue-100 text-sm text-slate-600">
                                         <p className="font-semibold text-[#0077BB] mb-1">Almost done!</p>

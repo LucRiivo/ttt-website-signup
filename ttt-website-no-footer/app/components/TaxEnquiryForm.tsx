@@ -17,6 +17,7 @@ const TAX_BRAND = getServiceBranding('tax');
 import { getIndustries, getTaxLinkPeople, submitTaxEnquiry } from '../actions';
 import { notifyOnboardingSubmitted, notifyTaxFormOpen } from '@/app/lib/embed-events';
 import { duplicateText, type DuplicateKind } from '@/app/lib/duplicate-text';
+import WhatsAppOptIn from './ui/WhatsAppOptIn';
 import { ACCOUNT_TYPES, anyBank, check, CLIENT_TYPES, COMMON_INDUSTRIES, HELP_WITH, INCOME_NOT_SURE, INCOME_OTHER, INCOME_TYPES, SA_BANKS, SERVICES, type TaxEnquiryInput } from '@/app/lib/tax-enquiry';
 
 const STEPS = ['Your details', 'Your income', 'Service', 'About you', 'Confirm'] as const;
@@ -30,7 +31,7 @@ const EMPTY: TaxEnquiryInput = {
     firstName: '', surname: '', mobile: '', email: '', idNumber: '', taxNumber: '', clientType: 0,
     incomeTypes: [], otherIncome: '', services: [], helpWith: null, industryId: '', otherIndustry: '', jobTitle: '', company: '',
     bankName: '', accountName: '', accountType: '', accountNumber: '', branchCode: '',
-    notes: '', acceptedTerms: false, marketingOptIn: false, referralCode: '', referralSource: '', marketerSlug: '',
+    notes: '', acceptedTerms: false, marketingOptIn: false, whatsappOptIn: false, referralCode: '', referralSource: '', marketerSlug: '',
 };
 
 export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
@@ -321,6 +322,7 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
                             <input id="marketing" type="checkbox" className="w-[18px] h-[18px] mt-0.5 flex-none accent-[#0077BB]" checked={d.marketingOptIn} onChange={e => set('marketingOptIn', e.target.checked)} />
                             <span>Email me tax deadline reminders, tips and news from TTT. <span className="text-slate-500">(Optional. Unsubscribe anytime.)</span></span>
                         </label>
+                        <WhatsAppOptIn className="mt-3.5" checked={d.whatsappOptIn} onChange={v => set('whatsappOptIn', v)} />
                         {failed && <div role="alert" className="mt-4 p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-700">{failed}</div>}
                     </>}
                 </div>

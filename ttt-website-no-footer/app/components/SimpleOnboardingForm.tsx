@@ -22,6 +22,7 @@ import { PopupModal } from 'react-calendly';
 import FormInput from './ui/FormInput';
 import { getBrandAssociates, getIndustries, submitTargetData } from '../actions';
 import { duplicateText, type DuplicateKind } from '@/app/lib/duplicate-text';
+import WhatsAppOptIn from './ui/WhatsAppOptIn';
 
 interface SimpleOnboardingFormProps {
     serviceType: string;
@@ -66,6 +67,7 @@ export default function SimpleOnboardingForm({ serviceType, onBack }: SimpleOnbo
         message: '',
         files: [] as { name: string, content: string, type: string }[]
     });
+    const [whatsappOptIn, setWhatsappOptIn] = useState(false);
     const [referralFromLink, setReferralFromLink] = useState(false);
 
     useEffect(() => {
@@ -121,6 +123,7 @@ export default function SimpleOnboardingForm({ serviceType, onBack }: SimpleOnbo
                 referralCode: formData.referralCode?.trim() || undefined,
                 referralSource: formData.referralSource?.trim() || undefined,
                 marketerSlug: formData.marketerSlug?.trim() || undefined,
+                whatsappOptIn,
                 files: formData.files
             }, serviceType);
             if (result && 'duplicate' in result && result.duplicate) {
@@ -449,6 +452,7 @@ export default function SimpleOnboardingForm({ serviceType, onBack }: SimpleOnbo
                                     ></textarea>
                                 </div>
                             </div>
+                            <WhatsAppOptIn className="mt-5" checked={whatsappOptIn} onChange={setWhatsappOptIn} />
                         </div>
 
                         <div className="px-4 sm:px-6 py-4 bg-slate-50 border-t border-slate-200 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3">

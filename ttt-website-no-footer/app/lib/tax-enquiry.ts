@@ -191,6 +191,8 @@ export interface TaxEnquiryInput {
     notes: string;
     acceptedTerms: boolean;
     marketingOptIn: boolean;
+    /** Daniel, 9 Dec 2026: WhatsApp updates (riivo_whatsappoptin on the lead). */
+    whatsappOptIn: boolean;
     referralCode: string;
     referralSource: string;
     marketerSlug: string;
