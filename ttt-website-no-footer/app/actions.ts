@@ -1044,6 +1044,12 @@ export async function submitTaxEnquiry(input: TaxEnquiryInput): Promise<TaxEnqui
         sendEmails: false,
         skipLoeLink: true,
         extraLeadFields: {
+            // Daniel, 9 Dec 2026: the enquiry sends its own welcome email and the T&Cs tick is the LoE, so the CRM's first
+            // Lead Conversion Process stage (Introductory Mail Sent, locked on the form) is done. Set ON CREATE only: the
+            // flows that email the intro and LoE pack fire when this column is CHANGED on an existing lead, not on a new one
+            // (proven in Dev 9 Dec: a lead created with it set started neither).
+            riivo_introductorymailsent: true,
+            riivo_introductorymailsenddate: new Date().toISOString(),
             ttt_firstname: firstName,
             ttt_lastname: surname,
             // Daniel, 3 Dec 2026: the birth date is the ID number's first 6 digits (left empty when they are not a date).
