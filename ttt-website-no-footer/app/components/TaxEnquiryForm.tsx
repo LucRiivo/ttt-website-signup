@@ -6,7 +6,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
     User, Mail, Smartphone, IdCard, FileText, Coins, Briefcase, Building2, MessageSquare, ChevronLeft, ChevronRight,
-    CheckCircle2, X, Tag, Info, Share2, Phone, Check, Send, Users,
+    CheckCircle2, ChevronDown, Tag, Info, Share2, Phone, Check, Send, Users,
 } from 'lucide-react';
 import LoeTermsContent from './LoeTermsContent';
 import IndustryPicker from './IndustryPicker';
@@ -32,7 +32,8 @@ const EMPTY: TaxEnquiryInput = {
     firstName: '', surname: '', mobile: '', email: '', idNumber: '', taxNumber: '', clientType: 0,
     incomeTypes: [], otherIncome: '', services: [], helpWith: null, industryId: '', otherIndustry: '', jobTitle: '', company: '',
     bankName: '', accountName: '', accountType: '', accountNumber: '', branchCode: '',
-    notes: '', acceptedTerms: false, marketingOptIn: false, whatsappOptIn: false, referralCode: '', referralSource: '', marketerSlug: '',
+    // Daniel, 9 Dec 2026 (after the demo, option A): the Terms, email and WhatsApp ticks start ticked.
+    notes: '', acceptedTerms: true, marketingOptIn: true, whatsappOptIn: true, referralCode: '', referralSource: '', marketerSlug: '',
 };
 
 export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
@@ -42,7 +43,7 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
     const [industries, setIndustries] = useState<{ id: string; name: string }[]>([]);
     const [otherBox, setOtherBox] = useState(false);
     const [marketer, setMarketer] = useState<{ slug: string; displayName: string } | null>(null);
-    const [terms, setTerms] = useState(false);
+    const [terms, setTerms] = useState(false); // the Terms and Conditions drop-down is open
     const [busy, setBusy] = useState(false);
     const [failed, setFailed] = useState('');
     const [done, setDone] = useState(false);
@@ -278,16 +279,28 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
                                 className="block w-full px-3 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#0077BB] focus:border-[#0077BB] focus:outline-none bg-slate-50 focus:bg-white text-slate-900 placeholder-slate-400 sm:text-sm shadow-sm" />
                             <span className="block text-xs text-slate-500 mt-1">{d.notes.length} / 500 characters</span>
                         </div>
-                        <label htmlFor="terms" className={`flex gap-3 items-start text-sm text-slate-700 p-3.5 border rounded-xl mb-1 cursor-pointer bg-blue-50 ${err.acceptedTerms ? 'border-red-400' : 'border-[#0077BB]'}`}>
-                            <input id="terms" type="checkbox" className="w-[18px] h-[18px] mt-0.5 flex-none accent-[#0077BB]" checked={d.acceptedTerms} onChange={e => set('acceptedTerms', e.target.checked)} />
-                            <span>I agree to TTT Financial Group&rsquo;s <button type="button" className="font-medium text-[#0077BB] underline underline-offset-2" onClick={e => { e.preventDefault(); setTerms(true); }}>Terms &amp; Conditions</button>. <Req /></span>
-                        </label>
+                        {/* Daniel, 9 Dec 2026 (after the demo, option A): "I agree to TTT Tax Services' Terms and Conditions",
+                            ticked to start; the link opens the full Letter of Engagement here as a drop-down, with the email and
+                            WhatsApp choices (also ticked to start) at its bottom. Was a pop-up with the two ticks below. */}
+                        <div className={`border rounded-xl mb-1 bg-blue-50 ${err.acceptedTerms ? 'border-red-400' : 'border-[#0077BB]'}`}>
+                            <label htmlFor="terms" className="flex gap-3 items-start text-sm text-slate-700 p-3.5 cursor-pointer">
+                                <input id="terms" type="checkbox" className="w-[18px] h-[18px] mt-0.5 flex-none accent-[#0077BB]" checked={d.acceptedTerms} onChange={e => set('acceptedTerms', e.target.checked)} />
+                                <span>I agree to TTT Tax Services&rsquo;{' '}
+                                    <button type="button" aria-expanded={terms} aria-controls="terms-text" className="font-medium text-[#0077BB] underline underline-offset-2 inline-flex items-center gap-0.5"
+                                        onClick={e => { e.preventDefault(); setTerms(o => !o); }}>Terms and Conditions<ChevronDown size={15} aria-hidden="true" className={`transition-transform ${terms ? 'rotate-180' : ''}`} /></button>. <Req /></span>
+                            </label>
+                            {terms && <div id="terms-text" className="mx-3.5 mb-3.5 bg-white border border-slate-200 rounded-lg">
+                                <div className="max-h-80 overflow-y-auto overscroll-contain p-4" tabIndex={0}><LoeTermsContent /></div>
+                                <div className="border-t border-slate-200 p-3.5 space-y-2.5 bg-slate-50 rounded-b-lg">
+                                    <label htmlFor="marketing" className="flex gap-3 items-start text-sm text-slate-700 cursor-pointer">
+                                        <input id="marketing" type="checkbox" className="w-[18px] h-[18px] mt-0.5 flex-none accent-[#0077BB]" checked={d.marketingOptIn} onChange={e => set('marketingOptIn', e.target.checked)} />
+                                        <span>Email me tax deadline reminders, tips and news from TTT. <span className="text-slate-500">(Optional. Unsubscribe anytime.)</span></span>
+                                    </label>
+                                    <WhatsAppOptIn className="!p-0 !border-0 !bg-transparent" checked={d.whatsappOptIn} onChange={v => set('whatsappOptIn', v)} />
+                                </div>
+                            </div>}
+                        </div>
                         <Err msg={err.acceptedTerms} />
-                        <label htmlFor="marketing" className="mt-3.5 flex gap-3 items-start text-sm text-slate-700 p-3.5 border border-slate-200 rounded-xl cursor-pointer bg-white">
-                            <input id="marketing" type="checkbox" className="w-[18px] h-[18px] mt-0.5 flex-none accent-[#0077BB]" checked={d.marketingOptIn} onChange={e => set('marketingOptIn', e.target.checked)} />
-                            <span>Email me tax deadline reminders, tips and news from TTT. <span className="text-slate-500">(Optional. Unsubscribe anytime.)</span></span>
-                        </label>
-                        <WhatsAppOptIn className="mt-3.5" checked={d.whatsappOptIn} onChange={v => set('whatsappOptIn', v)} />
                         {failed && <div role="alert" className="mt-4 p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-700">{failed}</div>}
                     </>}
                 </div>
@@ -305,7 +318,6 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
                             <Send size={17} />{busy ? 'Submitting...' : 'Submit enquiry'}</button>}
                 </div>
             </div>
-            {terms && <TermsPopup onClose={() => setTerms(false)} onAgree={() => { set('acceptedTerms', true); setTerms(false); }} />}
         </div>
     );
 }
@@ -363,36 +375,6 @@ function Stepper({ step, onGo }: { step: number; onGo: (n: number) => void }) {
     );
 }
 
-/** The full Letter of Engagement and Standard Terms and Conditions. It covers the whole form (step bar and card) and
- *  scrolls inside, so the WordPress frame, and the page, keep their height (Daniel, 2 Dec 2026). */
-function TermsPopup({ onClose, onAgree }: { onClose: () => void; onAgree: () => void }) {
-    const box = useRef<HTMLDivElement>(null);
-    const closeBtn = useRef<HTMLButtonElement>(null);
-    useEffect(() => {
-        const was = document.activeElement as HTMLElement | null;
-        closeBtn.current?.focus({ preventScroll: true });
-        const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-        window.addEventListener('keydown', esc);
-        return () => { window.removeEventListener('keydown', esc); was?.focus?.({ preventScroll: true }); };
-    }, [onClose]);
-    return (
-        <div className="absolute inset-0 z-40 bg-white flex rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-            <div ref={box} role="dialog" aria-modal="true" aria-label="Terms and Conditions" className="w-full flex flex-col min-h-0">
-                <div className="flex justify-between items-center pl-6 pr-3 py-3 border-b border-slate-200 font-bold text-slate-800">
-                    <span>Terms &amp; Conditions</span>
-                    <button ref={closeBtn} type="button" aria-label="Close" onClick={onClose} className="w-11 h-11 rounded-lg grid place-items-center text-slate-500 hover:bg-slate-100 hover:text-slate-800"><X size={22} /></button>
-                </div>
-                <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-5 sm:p-7 bg-slate-50" tabIndex={0}><LoeTermsContent /></div>
-                <div className="px-5 sm:px-6 py-3.5 border-t border-slate-200 flex justify-end gap-3 bg-white">
-                    <button type="button" onClick={onClose} className="px-4 py-2.5 text-slate-600 font-medium hover:text-slate-900 rounded-lg min-h-[44px]">Close</button>
-                    <button type="button" onClick={onAgree} className="px-5 py-2.5 bg-[#0077BB] hover:bg-[#0066a1] text-white font-semibold rounded-lg min-h-[44px]">I agree</button>
-                </div>
-            </div>
-        </div>
-    );
-}
-
-// Daniel and Luc, 3 Dec 2026: "application", short text, the same next steps as the client's email, and a spam folder note.
 function ThankYou({ email, topRef }: { email: string; topRef: React.RefObject<HTMLDivElement | null> }) {
     return (
         <div ref={topRef} className="flex-grow bg-white flex items-center justify-center p-4 py-12 scroll-mt-4">
