@@ -1,24 +1,26 @@
 // The website Tax enquiry (TTTFG-5925, Daniel, 2 Dec 2026): the answers, their checks and how they map to the
 // new_lead columns in Dynamics. Shared by the form (client) and the submit action (server), so both check the same way.
 
-/** new_lead.riivo_incometypes (multi-select, local choice). */
+/** new_lead.riivo_incometypes (multi-select, local choice). Daniel, 9 Dec 2026 (demo feedback): Unemployed added
+ *  (463630008, 2Tables) and the list in alphabetical order, with Other and Not sure kept last. */
 export const INCOME_TYPES = [
-    { value: 463630000, label: 'Salary / PAYE' },
-    { value: 463630001, label: 'Commission' },
-    { value: 463630002, label: 'Travel allowance' },
     { value: 463630003, label: 'Business / self-employed income' },
-    { value: 463630004, label: 'Rental income' },
+    { value: 463630001, label: 'Commission' },
     { value: 463630005, label: 'Foreign income' },
+    { value: 463630004, label: 'Rental income' },
+    { value: 463630000, label: 'Salary / PAYE' },
+    { value: 463630002, label: 'Travel allowance' },
+    { value: 463630008, label: 'Unemployed' },
     { value: 463630006, label: 'Other' },
     { value: 463630007, label: 'Not sure' },
 ] as const;
 export const INCOME_OTHER = 463630006;
 export const INCOME_NOT_SURE = 463630007;
 
-/** new_lead.riivo_helpwith (choice). */
+/** new_lead.riivo_helpwith (choice). Alphabetical, Unsure last (Daniel, 9 Dec 2026). */
 export const HELP_WITH = [
-    { value: 463630000, label: 'Submit a return' },
     { value: 463630001, label: 'Resolve a SARS issue' },
+    { value: 463630000, label: 'Submit a return' },
     { value: 463630002, label: 'Understand / plan my taxes' },
     { value: 463630003, label: 'Unsure' },
 ] as const;
@@ -39,13 +41,13 @@ export const COMMON_INDUSTRIES = [
     'Wholesale',
 ] as const;
 
-/** Saved as text in new_lead.riivo_requestedservice, several joined with "; ". */
+/** Saved as text in new_lead.riivo_requestedservice, several joined with "; ". Alphabetical, Other last (Daniel, 9 Dec 2026). */
 export const SERVICES = [
     'Personal income tax return',
     'Provisional tax assistance',
     'SARS audit / objection / dispute',
-    'Tax registration or SARS administration',
     'Tax advice or consultation',
+    'Tax registration or SARS administration',
     'Other',
 ] as const;
 
@@ -150,7 +152,7 @@ export const check = {
     mobile: (v: string) => (!v ? 'Enter your mobile number.' : !/^\d+$/.test(v) ? 'Mobile number can only contain digits.' : v.length !== 10 ? `Mobile number must be exactly 10 digits (${v.length} entered).` : ''),
     email: (v: string) => (!v.trim() ? 'Enter your email address.' : !v.includes('@') ? 'Email address must include an @.' : !EMAIL_RE.test(v.trim()) ? 'Enter a valid email address, for example name@example.co.za.' : ''),
     idNumber: (v: string) => (!v ? 'Enter your SA ID number.' : !/^\d+$/.test(v) ? 'ID number can only contain digits.' : v.length !== 13 ? `ID number must be exactly 13 digits (${v.length} entered).` : ''), // 13 digits is enough; no SA ID checksum (Daniel, 2 Dec 2026)
-    taxNumber: (v: string) => (!v ? '' : !/^\d+$/.test(v) ? 'Tax number can only contain digits.' : v.length !== 10 ? `A SARS tax number is exactly 10 digits (${v.length} entered).` : !/^[01239]/.test(v) ? 'A SARS tax number starts with 0, 1, 2, 3 or 9.' : ''),
+    taxNumber: (v: string) => (!v ? 'Enter your SARS tax number. Use "I can’t find my tax number?" below if you don’t have it.' : !/^\d+$/.test(v) ? 'Tax number can only contain digits.' : v.length !== 10 ? `A SARS tax number is exactly 10 digits (${v.length} entered).` : !/^[01239]/.test(v) ? 'A SARS tax number starts with 0, 1, 2, 3 or 9.' : ''),
     otherText: (v: string, what: string) => (!v.trim() ? `Tell us ${what}.` : !FREE_TEXT_RE.test(v.trim()) ? 'This answer cannot contain < or >.' : ''),
     jobTitle: (v: string) => (!v.trim() ? '' : !FREE_TEXT_RE.test(v.trim()) ? 'Job title cannot contain < or >.' : ''),
     company: (v: string) => (!v.trim() ? '' : !FREE_TEXT_RE.test(v.trim()) ? 'Company name cannot contain < or >.' : ''),

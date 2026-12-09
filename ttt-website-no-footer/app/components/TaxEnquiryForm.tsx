@@ -6,10 +6,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
     User, Mail, Smartphone, IdCard, FileText, Coins, Briefcase, Building2, MessageSquare, ChevronLeft, ChevronRight,
-    CheckCircle2, X, Tag, Info, Share2, Phone, Check, Send, Landmark, CreditCard, Hash, Users, Wallet,
+    CheckCircle2, X, Tag, Info, Share2, Phone, Check, Send, Users,
 } from 'lucide-react';
 import LoeTermsContent from './LoeTermsContent';
 import IndustryPicker from './IndustryPicker';
+import TaxNumberHelp from './TaxNumberHelp';
 import { getServiceBranding, TAX_ENQUIRY_NEXT_STEPS } from '@/app/lib/email-templates';
 
 /** Phone and reply address for the thank-you screen, from the same branding as the emails (never typed in twice). */
@@ -18,7 +19,7 @@ import { getIndustries, getTaxLinkPeople, submitTaxEnquiry } from '../actions';
 import { notifyOnboardingSubmitted, notifyTaxFormOpen } from '@/app/lib/embed-events';
 import { duplicateText, type DuplicateKind } from '@/app/lib/duplicate-text';
 import WhatsAppOptIn from './ui/WhatsAppOptIn';
-import { ACCOUNT_TYPES, anyBank, check, CLIENT_TYPES, COMMON_INDUSTRIES, HELP_WITH, INCOME_NOT_SURE, INCOME_OTHER, INCOME_TYPES, SA_BANKS, SERVICES, type TaxEnquiryInput } from '@/app/lib/tax-enquiry';
+import { check, CLIENT_TYPES, COMMON_INDUSTRIES, HELP_WITH, INCOME_NOT_SURE, INCOME_OTHER, INCOME_TYPES, SERVICES, type TaxEnquiryInput } from '@/app/lib/tax-enquiry';
 
 const STEPS = ['Your details', 'Your income', 'Service', 'About you', 'Confirm'] as const;
 const field = 'block w-full pl-10 pr-3 py-2.5 border rounded-lg focus:ring-2 focus:ring-[#0077BB] focus:border-[#0077BB] focus:outline-none transition-colors bg-slate-50 focus:bg-white text-slate-900 placeholder-slate-400 sm:text-sm shadow-sm';
@@ -40,7 +41,6 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
     const [err, setErr] = useState<Errors>({});
     const [industries, setIndustries] = useState<{ id: string; name: string }[]>([]);
     const [otherBox, setOtherBox] = useState(false);
-    const [bankOther, setBankOther] = useState(false);
     const [marketer, setMarketer] = useState<{ slug: string; displayName: string } | null>(null);
     const [terms, setTerms] = useState(false);
     const [busy, setBusy] = useState(false);
@@ -95,10 +95,7 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
             show('otherIncome', d.incomeTypes.includes(INCOME_OTHER) ? check.otherText(d.otherIncome, 'what other income you receive') : '')].every(Boolean);
         if (n === 2) return [show('services', d.services.length ? '' : 'Choose at least one service.'), show('helpWith', d.helpWith != null ? '' : 'Choose what you would like help with.')].every(Boolean);
         if (n === 3) return [show('otherIndustry', d.industryId === 'other' ? check.otherText(d.otherIndustry, 'your industry') : ''),
-            show('jobTitle', check.jobTitle(d.jobTitle)), show('company', check.company(d.company)),
-            show('bankName', check.bankName(d.bankName, anyBank(d))), show('accountName', check.accountName(d.accountName, anyBank(d))),
-            show('accountType', check.accountType(d.accountType, anyBank(d))), show('accountNumber', check.accountNumber(d.accountNumber, anyBank(d))),
-            show('branchCode', check.branchCode(d.branchCode, anyBank(d)))].every(Boolean);
+            show('jobTitle', check.jobTitle(d.jobTitle)), show('company', check.company(d.company))].every(Boolean);
         return show('acceptedTerms', d.acceptedTerms ? '' : 'Tick this box to accept the Terms & Conditions.');
     };
     /** Next, Back and the step bar never move the page (Daniel, 2 Dec 2026). Only when the top of the form is out of
@@ -161,14 +158,6 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
         setD(x => (hit ? { ...x, industryId: hit.id, otherIndustry: '' } : { ...x, industryId: 'other', otherIndustry: name }));
     };
 
-    /** A bank from the list fills in its universal branch code (still editable) unless the visitor typed their own. */
-    const pickBank = (name: string | null) => {
-        setErr(e => ({ ...e, bankName: undefined, branchCode: undefined }));
-        setBankOther(name === 'Other');
-        const prevCode = SA_BANKS.find(b => b.name === d.bankName)?.code ?? '';
-        const code = name ? SA_BANKS.find(b => b.name === name)?.code ?? '' : '';
-        setD(x => ({ ...x, bankName: name && name !== 'Other' ? name : '', branchCode: !x.branchCode || x.branchCode === prevCode ? code : x.branchCode }));
-    };
 
     const toggleIncome = (v: number) => {
         let list = d.incomeTypes.includes(v) ? d.incomeTypes.filter(x => x !== v) : [...d.incomeTypes, v];
@@ -218,8 +207,10 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
                             <Field wide label="SA ID number" required id="idNumber" icon={IdCard} error={err.idNumber}>
                                 <input id="idNumber" {...bad(err.idNumber)} className={cls(err.idNumber)} value={d.idNumber} inputMode="numeric" onChange={digits('idNumber', 'ID number', 13)} />
                             </Field>
-                            <Field wide label="SARS tax number" optional="(if you have one)" id="taxNumber" icon={FileText} error={err.taxNumber}>
+                            {/* Daniel, 9 Dec 2026 (demo feedback): required, with SARS's ways to find it under the field. */}
+                            <Field wide label="SARS tax number" required id="taxNumber" icon={FileText} error={err.taxNumber}>
                                 <input id="taxNumber" {...bad(err.taxNumber)} className={cls(err.taxNumber)} value={d.taxNumber} inputMode="numeric" placeholder="e.g. 0123456789" onChange={digits('taxNumber', 'Tax number', 10)} />
+                                <TaxNumberHelp />
                             </Field>
                         </div>
                     </>}
@@ -268,33 +259,7 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
                                 <input id="otherIndustry" {...bad(err.otherIndustry)} className={cls(err.otherIndustry)} value={d.otherIndustry} maxLength={60} placeholder="Type your industry" onChange={e => set('otherIndustry', e.target.value)} />
                             </Field>}
                         </div>
-                        {/* Daniel, 3 Dec 2026: the Tax enquiry has no LoE signing page afterwards, so the bank details are asked
-                            here. Optional; once one is filled in, all five are needed. */}
-                        <p className="text-[0.95rem] font-medium text-slate-800 mt-1 mb-0.5">Bank details <span className="text-slate-500 font-normal">(optional)</span></p>
-                        <p className="text-xs text-slate-500 mb-2.5">As registered with SARS (on your IRP5 or pay slip), for refunds.</p>
-                        <div className="grid grid-cols-2 sm:grid-cols-6 gap-x-3 sm:gap-x-4">
-                            <Field sm="sm:col-span-3" label="Bank name" id="bankName" icon={Landmark} error={err.bankName}>
-                                <IndustryPicker id="bankName" noun="banks" one="bank" className={cls(err.bankName)} options={SA_BANKS.map(b => b.name)} value={bankOther ? 'Other' : d.bankName} onPick={pickBank} />
-                            </Field>
-                            {bankOther && <Field sm="sm:col-span-3" label="Your bank" id="bankOther" icon={Landmark} error={err.bankName}>
-                                <input id="bankOther" {...bad(err.bankName)} className={cls(err.bankName)} value={d.bankName} maxLength={60} placeholder="Type your bank" onChange={e => set('bankName', e.target.value)} />
-                            </Field>}
-                            <Field sm="sm:col-span-3" label="Account name" id="accountName" icon={User} error={err.accountName}>
-                                <input id="accountName" {...bad(err.accountName)} className={cls(err.accountName)} value={d.accountName} maxLength={60} placeholder="Name on the account" autoComplete="off" onChange={letters('accountName', 'Account name')} />
-                            </Field>
-                            <Field sm="sm:col-span-2" label="Account type" id="accountType" icon={Wallet} error={err.accountType}>
-                                <select id="accountType" {...bad(err.accountType)} className={cls(err.accountType)} value={d.accountType} onChange={e => set('accountType', e.target.value)}>
-                                    <option value="">Select account type</option>
-                                    {ACCOUNT_TYPES.map(a => <option key={a.value} value={a.value}>{a.label}</option>)}
-                                </select>
-                            </Field>
-                            <Field sm="sm:col-span-2" label="Account number" id="accountNumber" icon={CreditCard} error={err.accountNumber}>
-                                <input id="accountNumber" {...bad(err.accountNumber)} className={cls(err.accountNumber)} value={d.accountNumber} inputMode="numeric" autoComplete="off" placeholder="Account number" onChange={digits('accountNumber', 'Account number', 11)} />
-                            </Field>
-                            <Field sm="sm:col-span-2" label="Branch code" id="branchCode" icon={Hash} error={err.branchCode}>
-                                <input id="branchCode" {...bad(err.branchCode)} className={cls(err.branchCode)} value={d.branchCode} inputMode="numeric" autoComplete="off" placeholder="e.g. 051001" onChange={digits('branchCode', 'Branch code', 6)} />
-                            </Field>
-                        </div>
+                        {/* Daniel, 9 Dec 2026 (demo feedback): no bank details on the enquiry (was 3 Dec 2026). */}
                     </>}
 
                     {step === 4 && <>

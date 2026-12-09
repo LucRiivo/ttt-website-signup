@@ -1,14 +1,16 @@
 "use client";
 
 import React from 'react';
-import { HeartHandshake, Landmark, BookOpen, HandCoins, ArrowRight } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
+import ServiceIcon from './ServiceIcon';
 
 interface ServiceSelectionProps {
     onSelect: (service: string) => void;
     hideHeader?: boolean;
 }
 
-// Daniel, 9 Dec 2026 (Luc's demo): one TTT blue for every icon, centred against its title and text.
+// Daniel, 9 Dec 2026 (Luc's demo): one TTT blue for every icon, centred against its title and text. After the demo the
+// same day: the icons are TTT's own website icons (ServiceIcon).
 const ICON = 'bg-[#e6f2fa] text-[#0077BB]';
 const HOVER = 'hover:border-[#0077BB]';
 
@@ -18,7 +20,7 @@ export default function ServiceSelection({ onSelect, hideHeader }: ServiceSelect
             id: 'insurance',
             title: 'Insurance',
             description: 'Personal insurance solutions tailored to your needs.',
-            icon: HeartHandshake,
+            icon: 'insurance' as const,
             color: ICON,
             borderColor: HOVER
         },
@@ -26,7 +28,7 @@ export default function ServiceSelection({ onSelect, hideHeader }: ServiceSelect
             id: 'tax',
             title: 'Tax',
             description: 'Individual tax filing and compliance services.',
-            icon: Landmark,
+            icon: 'tax' as const,
             color: ICON,
             borderColor: HOVER
         },
@@ -34,7 +36,7 @@ export default function ServiceSelection({ onSelect, hideHeader }: ServiceSelect
             id: 'accounting',
             title: 'Accounting',
             description: 'Comprehensive accounting for businesses.',
-            icon: BookOpen,
+            icon: 'accounting' as const,
             color: ICON,
             borderColor: HOVER
         },
@@ -42,7 +44,7 @@ export default function ServiceSelection({ onSelect, hideHeader }: ServiceSelect
             id: 'advisory',
             title: 'Financial Advisory',
             description: 'Expert financial advice to grow your wealth.',
-            icon: HandCoins,
+            icon: 'advisory' as const,
             color: ICON,
             borderColor: HOVER
         }
@@ -69,7 +71,7 @@ export default function ServiceSelection({ onSelect, hideHeader }: ServiceSelect
                         className={`group relative bg-white p-6 rounded-2xl shadow-sm border border-slate-200 ${service.borderColor} transition-all duration-300 hover:shadow-lg text-left flex items-center gap-4`}
                     >
                         <div className={`p-3 rounded-xl ${service.color} transition-transform group-hover:scale-110 duration-300`}>
-                            <service.icon size={26} />
+                            <ServiceIcon name={service.icon} size={26} />
                         </div>
                         <div className="flex-1">
                             <h3 className="text-xl font-semibold text-slate-800 mb-1 group-hover:text-[#0077BB] transition-colors">
