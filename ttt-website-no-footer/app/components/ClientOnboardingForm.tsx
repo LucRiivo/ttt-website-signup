@@ -20,6 +20,7 @@ import FormInput from './ui/FormInput';
 import FileUploadField from './ui/FileUploadField';
 import ServiceCheckbox from './ui/ServiceCheckbox';
 import { submitTargetData } from '../actions';
+import { duplicateText, type DuplicateKind } from '@/app/lib/duplicate-text';
 
 interface ClientOnboardingFormProps {
     onBack?: () => void;
@@ -30,6 +31,7 @@ type ServiceTab = 'registrations' | 'retainer' | 'other';
 export default function ClientOnboardingForm({ onBack }: ClientOnboardingFormProps) {
     const [currentStep, setCurrentStep] = useState(1);
     const [submitted, setSubmitted] = useState(false);
+    const [duplicate, setDuplicate] = useState<null | DuplicateKind>(null);
     const [loading, setLoading] = useState(false);
     const [leadCreated, setLeadCreated] = useState(false);
     const [backgroundLeadId, setBackgroundLeadId] = useState<string | null>(null);
@@ -168,7 +170,7 @@ export default function ClientOnboardingForm({ onBack }: ClientOnboardingFormPro
         setIsConfirmOpen(false);
         setLoading(true);
         try {
-            await submitTargetData({
+            const result = await submitTargetData({
                 clientType: formData.clientType ? parseInt(formData.clientType) : undefined,
                 companyName: isIndividual ? undefined : formData.companyName || undefined,
                 contactPerson: isIndividual ? formData.fullName : formData.fullName || undefined,
@@ -179,6 +181,8 @@ export default function ClientOnboardingForm({ onBack }: ClientOnboardingFormPro
                 services: formData.services,
                 files: formData.files
             }, 'accounting', backgroundLeadId ? { existingLeadId: backgroundLeadId } : undefined);
+            // Daniel, 9 Dec 2026: a duplicate was shown as "submitted" though nothing was saved; now it says what matched.
+            if (result && 'duplicate' in result && result.duplicate) { setDuplicate(result.duplicate); return; }
             setSubmitted(true);
             notifyOnboardingSubmitted('accounting');
             window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -189,6 +193,24 @@ export default function ClientOnboardingForm({ onBack }: ClientOnboardingFormPro
             setLoading(false);
         }
     };
+
+    if (duplicate) {
+        const text = duplicateText(duplicate, formData.email, 'accounting');
+        return (
+            <div className="flex-grow bg-white flex items-center justify-center p-4 py-16">
+                <div className="max-w-lg w-full bg-white rounded-2xl shadow-xl p-8 text-center">
+                    <div className="w-20 h-20 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-6"><HelpCircle size={36} className="text-[#0077BB]" /></div>
+                    <h2 className="text-2xl font-bold text-slate-800 mb-3">{text.title}</h2>
+                    <p className="text-slate-600 mb-2 leading-relaxed">{text.body}</p>
+                    <div className="mt-6 mb-8 p-5 bg-slate-50 border border-slate-200 rounded-xl text-left space-y-2">
+                        <a href="https://wa.me/27764446801" target="_blank" rel="noreferrer" className="flex items-center gap-3 text-slate-700 hover:text-[#0077BB]"><Phone size={18} className="text-[#25D366]" /><span className="font-medium">WhatsApp +27 76 444 6801</span></a>
+                        <a href="mailto:info@ttt-tax.co.za" className="flex items-center gap-3 text-slate-700 hover:text-[#0077BB]"><Mail size={18} className="text-[#0077BB]" /><span className="font-medium">info@ttt-tax.co.za</span></a>
+                    </div>
+                    <button onClick={() => setDuplicate(null)} className="w-full py-3 px-4 text-slate-600 hover:text-slate-900 font-medium border border-slate-200 rounded-lg hover:bg-slate-50 flex items-center justify-center gap-2"><ChevronLeft size={16} />Back to form</button>
+                </div>
+            </div>
+        );
+    }
 
     if (submitted) {
         return (

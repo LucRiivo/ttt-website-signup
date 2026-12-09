@@ -135,7 +135,21 @@ const CLIENT_TYPE_FOR_LEAD_TYPE: Record<number, string> = { 100000000: '0', 1000
  *  another service (an accounting client asking for Tax) is let through and linked to their contact, which the Convert
  *  flow then adopts (their values win, blanks filled, differences on the Review contact task). Before, any active contact
  *  or any lead ever made with the email was blocked, whatever the service. */
-async function findDuplicateLead(rawEmail: string, leadType: number): Promise<DuplicateLookupResult> {
+/** Who is signing up, to tell them apart from someone else on the same email (a couple often share one). */
+interface SignupPerson { name?: string; idNumber?: string }
+
+const normName = (s: unknown) => String(s ?? '').toLowerCase().replace(/[^a-zÀ-ɏ]+/g, ' ').trim();
+const normId = (s: unknown) => String(s ?? '').replace(/\D/g, '');
+/** The same person: the SA ID numbers match when both are known; otherwise the full names match. A record or a signup
+ *  with no name at all counts as the same person (nothing tells them apart). */
+function samePerson(person: SignupPerson, recordName: unknown, recordId: unknown): boolean {
+    const a = normId(person.idNumber), b = normId(recordId);
+    if (a && b) return a === b;
+    const n = normName(person.name), m = normName(recordName);
+    return !n || !m || n === m;
+}
+
+async function findDuplicateLead(rawEmail: string, leadType: number, person: SignupPerson = {}): Promise<DuplicateLookupResult> {
     const email = rawEmail.trim().toLowerCase();
     if (!email) return { isDuplicate: false, existingContactId: null };
     if (!process.env.DYNAMICS_CLIENT_ID) return { isDuplicate: false, existingContactId: null };
@@ -146,11 +160,15 @@ async function findDuplicateLead(rawEmail: string, leadType: number): Promise<Du
     let existingContactId: string | null = null;
 
     try {
+        // Daniel, 9 Dec 2026: only a contact that is the same PERSON counts. Someone else on a shared email (a spouse) is
+        // a new person: not blocked, not linked, and converting their lead makes their own contact.
         const contactRes = await getRecords(
             'contacts',
-            `?$select=contactid,riivo_referralcode,riivo_clienttypenew&$filter=emailaddress1 eq '${escaped}' and statecode eq 0&$orderby=createdon asc&$top=1`
+            `?$select=contactid,fullname,ttt_idnumber,riivo_referralcode,riivo_clienttypenew&$filter=emailaddress1 eq '${escaped}' and statecode eq 0&$orderby=createdon asc&$top=10`
         );
-        const contact = contactRes.success && contactRes.value && contactRes.value[0];
+        const contact = contactRes.success && contactRes.value
+            ? contactRes.value.find((c: Record<string, unknown>) => samePerson(person, c.fullname, c.ttt_idnumber))
+            : undefined;
         if (contact) {
             existingContactId = String(contact.contactid);
             const code = typeof contact.riivo_referralcode === 'string' ? contact.riivo_referralcode.trim() : '';
@@ -166,9 +184,12 @@ async function findDuplicateLead(rawEmail: string, leadType: number): Promise<Du
     try {
         const leadRes = await getRecords(
             'new_leads',
-            `?$select=new_leadid&$filter=ttt_email eq '${escaped}' and riivo_leadtype eq ${leadType} and statecode eq 0&$top=1`
+            `?$select=new_leadid,ttt_firstname,ttt_lastname,ttt_idnumber&$filter=ttt_email eq '${escaped}' and riivo_leadtype eq ${leadType} and statecode eq 0&$top=10`
         );
-        if (leadRes.success && leadRes.value && leadRes.value[0]) return { isDuplicate: true, kind: 'lead', referralCodeOnFile };
+        const open = leadRes.success && leadRes.value
+            ? leadRes.value.find((l: Record<string, unknown>) => samePerson(person, `${l.ttt_firstname ?? ''} ${l.ttt_lastname ?? ''}`, l.ttt_idnumber))
+            : undefined;
+        if (open) return { isDuplicate: true, kind: 'lead', referralCodeOnFile };
     } catch (err) {
         console.error("Duplicate lookup (new_leads) failed:", err);
     }
@@ -402,7 +423,7 @@ export async function submitTargetData(data: FormSubmitData, serviceType: string
 
     let existingContactId: string | null = null;
     if (!options?.existingLeadId && data.email) {
-        const dup = await findDuplicateLead(data.email, riivo_leadtype);
+        const dup = await findDuplicateLead(data.email, riivo_leadtype, { name: data.name || data.contactPerson, idNumber: data.idNumber });
         if (dup.isDuplicate) {
             const enteredCode = (data.referralCode || '').trim().toLowerCase();
             const ownCode = (dup.referralCodeOnFile || '').trim().toLowerCase();

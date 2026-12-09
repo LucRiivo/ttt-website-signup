@@ -12,9 +12,10 @@ export function duplicateText(kind: DuplicateKind, email: string, serviceType: s
         title: 'That’s your own referral code',
         body: 'That’s your referral code, and you’re already signed up with us! To earn the cash reward, share your code with friends and family; their signup gets credited to you.',
     };
+    const a = /^[aeiou]/i.test(service) ? 'an' : 'a';
     if (kind === 'client') return {
-        title: `You’re already a ${service} client`,
-        body: `${address} is already registered with us as a ${service} client. If you need to update your details or have a question, please get in touch using one of the options below.`,
+        title: `You’re already ${a} ${service} client`,
+        body: `${address} is already registered with us as ${a} ${service} client. If you need to update your details or have a question, please get in touch using one of the options below.`,
     };
     return {
         title: `We already have your ${service} enquiry`,
