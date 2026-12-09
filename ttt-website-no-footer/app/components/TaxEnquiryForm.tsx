@@ -290,14 +290,15 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
                                         onClick={e => { e.preventDefault(); setTerms(o => !o); }}>Terms and Conditions<ChevronDown size={15} aria-hidden="true" className={`transition-transform ${terms ? 'rotate-180' : ''}`} /></button>. <Req /></span>
                             </label>
                             {terms && <div id="terms-text" className="mx-3.5 mb-3.5 bg-white border border-slate-200 rounded-lg">
-                                <div className="max-h-80 overflow-y-auto overscroll-contain p-4" tabIndex={0}><LoeTermsContent /></div>
-                                <div className="border-t border-slate-200 p-3.5 space-y-2.5 bg-slate-50 rounded-b-lg">
+                                {/* Daniel, 9 Dec 2026: the two choices come at the end of the text, inside the scroll (not pinned). */}
+                                <div className="max-h-80 overflow-y-auto overscroll-contain p-4" tabIndex={0}><LoeTermsContent />
+                                <div className="mt-5 pt-4 border-t border-slate-200 space-y-2.5">
                                     <label htmlFor="marketing" className="flex gap-3 items-start text-sm text-slate-700 cursor-pointer">
                                         <input id="marketing" type="checkbox" className="w-[18px] h-[18px] mt-0.5 flex-none accent-[#0077BB]" checked={d.marketingOptIn} onChange={e => set('marketingOptIn', e.target.checked)} />
                                         <span>Email me tax deadline reminders, tips and news from TTT. <span className="text-slate-500">(Optional. Unsubscribe anytime.)</span></span>
                                     </label>
                                     <WhatsAppOptIn className="!p-0 !border-0 !bg-transparent" checked={d.whatsappOptIn} onChange={v => set('whatsappOptIn', v)} />
-                                </div>
+                                </div></div>
                             </div>}
                         </div>
                         <Err msg={err.acceptedTerms} />
