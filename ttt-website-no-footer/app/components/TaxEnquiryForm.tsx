@@ -195,10 +195,11 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
                         <Title icon={User}>Your details</Title>
                         <Lead>So we can reach you and look up your SARS profile before we call.</Lead>
                         <div className="grid grid-cols-2 gap-x-3 sm:gap-x-4">
-                            <Field label="First name" required id="firstName" icon={User} error={err.firstName}>
+                            {/* Daniel, 9 Dec 2026 (Luc's demo): on a phone first name and surname stack like every other field. */}
+                            <Field wide label="First name" required id="firstName" icon={User} error={err.firstName}>
                                 <input id="firstName" {...bad(err.firstName)} className={cls(err.firstName)} value={d.firstName} maxLength={50} autoComplete="given-name" onChange={letters('firstName', 'First name')} />
                             </Field>
-                            <Field label="Surname" required id="surname" icon={User} error={err.surname}>
+                            <Field wide label="Surname" required id="surname" icon={User} error={err.surname}>
                                 <input id="surname" {...bad(err.surname)} className={cls(err.surname)} value={d.surname} maxLength={50} autoComplete="family-name" onChange={letters('surname', 'Surname')} />
                             </Field>
                             <Field wide label="Client type" required id="clientType" icon={Users} error={err.clientType}>
@@ -352,7 +353,7 @@ const Err = ({ msg }: { msg?: string }) => (msg ? <p role="alert" className="tex
 function Title({ icon: Icon, children }: { icon: React.ComponentType<{ size?: number; className?: string }>; children: React.ReactNode }) {
     return <h3 className="text-[1.4rem] font-bold text-slate-800 mt-1.5 mb-1 flex items-center gap-2.5"><Icon size={26} className="text-[#0077BB]" />{children}</h3>;
 }
-/** `wide`: the full row on a phone, half on a tablet or laptop. Without it the field is half on both (first name, surname). */
+/** `wide`: the full row on a phone, half on a tablet or laptop. Without it the field is half on both. */
 function Field({ label, id, icon: Icon, required, optional, error, wide, sm, children }: { label: string; id: string; icon: React.ComponentType<{ size?: number }>; required?: boolean; optional?: string; error?: string; wide?: boolean; sm?: string; children: React.ReactNode }) {
     return (
         <div className={`mb-3.5 min-w-0 ${sm ? `col-span-2 ${sm}` : wide ? 'col-span-2 sm:col-span-1' : ''}`}>
