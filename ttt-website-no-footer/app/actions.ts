@@ -10,7 +10,7 @@ import {
     sendContactFormTeamEmail,
 } from "./lib/email";
 import { notifyBotLoeSigned } from "./lib/loe-activation-webhook";
-import { mintLoeToken, verifyLoeToken } from "./lib/loe-token";
+import { leadIdFromDraftToken, mintDraftToken, mintLoeToken, verifyLoeToken } from "./lib/loe-token";
 import {
     buildReferenceId,
     buildSignedLoePdf,
@@ -19,7 +19,7 @@ import {
 } from "./lib/loe-pdf";
 import { LOE_DOCUMENT_VERSION } from "./components/LoeTermsContent";
 import type { DuplicateKind } from "./lib/duplicate-text";
-import { birthDateFromSaId, firstProblem, HELP_WITH, INCOME_OTHER, INCOME_TYPES, sourceCodesFor, type TaxEnquiryInput } from "./lib/tax-enquiry";
+import { birthDateFromSaId, firstProblem, firstStepProblem, type TaxEnquiryDraftInput, HELP_WITH, INCOME_OTHER, INCOME_TYPES, sourceCodesFor, type TaxEnquiryInput } from "./lib/tax-enquiry";
 
 export async function getIndustries() {
     try {
@@ -149,6 +149,64 @@ function samePerson(person: SignupPerson, recordName: unknown, recordId: unknown
     return !n || !m || n === m;
 }
 
+/** The same person's active contact on this email: whether they are already a client of this service, their referral
+ *  code, and the contact a new lead links to. */
+async function findClientContact(escapedEmail: string, leadType: number, person: SignupPerson): Promise<{ sameService: boolean; existingContactId: string | null; referralCodeOnFile: string | null }> {
+    const contactRes = await getRecords(
+        'contacts',
+        `?$select=contactid,fullname,ttt_idnumber,riivo_referralcode,riivo_clienttypenew&$filter=emailaddress1 eq '${escapedEmail}' and statecode eq 0&$orderby=createdon asc&$top=10`
+    );
+    const contact = contactRes.success && contactRes.value
+        ? contactRes.value.find((c: Record<string, unknown>) => samePerson(person, c.fullname, c.ttt_idnumber))
+        : undefined;
+    if (!contact) return { sameService: false, existingContactId: null, referralCodeOnFile: null };
+    const code = typeof contact.riivo_referralcode === 'string' ? contact.riivo_referralcode.trim() : '';
+    const types = String(contact.riivo_clienttypenew ?? '').split(',').map(s => s.trim()).filter(Boolean);
+    const wanted = CLIENT_TYPE_FOR_LEAD_TYPE[leadType];
+    return { sameService: !!wanted && types.includes(wanted), existingContactId: String(contact.contactid), referralCodeOnFile: code || null };
+}
+
+/** new_lead.riivo_websiteenquiry (TTTFG-5925, 10 Dec 2026). Empty on every lead the Tax enquiry did not make. */
+const WEBSITE_ENQUIRY_NOT_FINISHED = 463630000;
+const WEBSITE_ENQUIRY_FINISHED = 463630001;
+const TAX_LEAD_TYPE = 100000000;
+
+type EnquiryLeadMatch =
+    | { isDuplicate: true; kind: 'client' | 'lead'; referralCodeOnFile: string | null }
+    | { isDuplicate: false; existingContactId: string | null; reuseLeadId: string | null };
+
+/** Daniel and Luc, 10 Dec 2026 (TTTFG-5925): the Tax enquiry saves after step 1, so a person can come back (another day,
+ *  another device) and must carry on with the lead they have instead of making a second one. For the same person (ID
+ *  number when both are known, else full name, on the same ID or email), most recent first:
+ *  - already a Tax client (their contact has Tax): a duplicate, as before, and nothing is written;
+ *  - an open lead that is not an unfinished enquiry (a consultant's lead, or a submitted enquiry): a duplicate, as before;
+ *  - a converted lead: ignored (the contact rule above decides);
+ *  - anything else is carried on with: their unfinished enquiry (open or deactivated), a deactivated lead, or one with
+ *    status Opted Out. It is reactivated only when they submit (Daniel, 10 Dec 2026), never at step 1.
+ *  preferLeadId (the browser's token) wins among the leads that may be carried on with. */
+async function findEnquiryLead(rawEmail: string, idNumber: string, person: SignupPerson, preferLeadId: string | null): Promise<EnquiryLeadMatch> {
+    const email = rawEmail.trim().toLowerCase();
+    const escaped = email.replace(/'/g, "''");
+    const id = normId(idNumber);
+    const client = await findClientContact(escaped, TAX_LEAD_TYPE, person);
+    if (client.sameService) return { isDuplicate: true, kind: 'client', referralCodeOnFile: client.referralCodeOnFile };
+
+    const who = [id ? `ttt_idnumber eq '${id}'` : '', email ? `ttt_email eq '${escaped}'` : ''].filter(Boolean).join(' or ');
+    const res = await getRecords(
+        'new_leads',
+        `?$select=new_leadid,ttt_firstname,ttt_lastname,ttt_idnumber,statecode,statuscode,riivo_websiteenquiry,icon_converttoclient,modifiedon&$filter=riivo_leadtype eq ${TAX_LEAD_TYPE} and (${who})&$orderby=modifiedon desc&$top=25`
+    );
+    const mine = (res.success && res.value ? res.value : [])
+        .filter((l: Record<string, unknown>) => samePerson(person, `${l.ttt_firstname ?? ''} ${l.ttt_lastname ?? ''}`, l.ttt_idnumber))
+        .filter((l: Record<string, unknown>) => l.icon_converttoclient !== true);
+    const unfinished = (l: Record<string, unknown>) => l.riivo_websiteenquiry === WEBSITE_ENQUIRY_NOT_FINISHED;
+    const openLead = mine.find((l: Record<string, unknown>) => l.statecode === 0 && l.statuscode === 1 && !unfinished(l));
+    if (openLead) return { isDuplicate: true, kind: 'lead', referralCodeOnFile: client.referralCodeOnFile };
+    const pick = mine.find((l: Record<string, unknown>) => String(l.new_leadid).toLowerCase() === preferLeadId)
+        ?? mine.find(unfinished) ?? mine[0];
+    return { isDuplicate: false, existingContactId: client.existingContactId, reuseLeadId: pick ? String(pick.new_leadid) : null };
+}
+
 async function findDuplicateLead(rawEmail: string, leadType: number, person: SignupPerson = {}): Promise<DuplicateLookupResult> {
     const email = rawEmail.trim().toLowerCase();
     if (!email) return { isDuplicate: false, existingContactId: null };
@@ -162,21 +220,10 @@ async function findDuplicateLead(rawEmail: string, leadType: number, person: Sig
     try {
         // Daniel, 9 Dec 2026: only a contact that is the same PERSON counts. Someone else on a shared email (a spouse) is
         // a new person: not blocked, not linked, and converting their lead makes their own contact.
-        const contactRes = await getRecords(
-            'contacts',
-            `?$select=contactid,fullname,ttt_idnumber,riivo_referralcode,riivo_clienttypenew&$filter=emailaddress1 eq '${escaped}' and statecode eq 0&$orderby=createdon asc&$top=10`
-        );
-        const contact = contactRes.success && contactRes.value
-            ? contactRes.value.find((c: Record<string, unknown>) => samePerson(person, c.fullname, c.ttt_idnumber))
-            : undefined;
-        if (contact) {
-            existingContactId = String(contact.contactid);
-            const code = typeof contact.riivo_referralcode === 'string' ? contact.riivo_referralcode.trim() : '';
-            referralCodeOnFile = code || null;
-            const types = String(contact.riivo_clienttypenew ?? '').split(',').map(s => s.trim()).filter(Boolean);
-            const wanted = CLIENT_TYPE_FOR_LEAD_TYPE[leadType];
-            if (wanted && types.includes(wanted)) return { isDuplicate: true, kind: 'client', referralCodeOnFile };
-        }
+        const client = await findClientContact(escaped, leadType, person);
+        existingContactId = client.existingContactId;
+        referralCodeOnFile = client.referralCodeOnFile;
+        if (client.sameService) return { isDuplicate: true, kind: 'client', referralCodeOnFile };
     } catch (err) {
         console.error("Duplicate lookup (contacts) failed:", err);
     }
@@ -998,6 +1045,86 @@ export async function signLoE(input: SignLoeInput): Promise<SignLoeResult> {
 // all work as on the old Tax form.
 type TaxEnquiryResult = { success: true; simulated?: boolean } | { success: false; duplicate?: DuplicateKind; error?: string };
 
+/** Step 1's answers as lead columns. A saved but unfinished enquiry is "Not finished" and WhatsApp opt-out (the
+ *  default until they tick the box on step 5, Daniel 10 Dec 2026); the Terms, the LoE and the intro mail are untouched. */
+function draftLeadFields(x: TaxEnquiryDraftInput): Record<string, unknown> {
+    return {
+        ttt_firstname: x.firstName.trim(),
+        ttt_lastname: x.surname.trim(),
+        ttt_email: x.email.trim(),
+        ttt_mobilephone: x.mobile,
+        ttt_idnumber: x.idNumber,
+        riivo_incometaxnumber: x.taxNumber,
+        ttt_birthdate: birthDateFromSaId(x.idNumber) || null,
+        riivo_clienttype: x.clientType,
+        riivo_websiteenquiry: WEBSITE_ENQUIRY_NOT_FINISHED,
+        riivo_whatsappoptin: false,
+    };
+}
+
+/** The browser's own unfinished enquiry may be carried on with when it is still unfinished, not converted, and the
+ *  answers are still this person: the same ID number OR the same full name, so correcting a typo in one of them keeps the
+ *  lead, while someone else on the same computer (another ID and another name) gets their own. */
+async function ownDraftLead(leadId: string | null, person: { name: string; idNumber: string }): Promise<boolean> {
+    if (!leadId) return false;
+    try {
+        const r = await getRecords('new_leads', `?$select=ttt_firstname,ttt_lastname,ttt_idnumber,riivo_websiteenquiry,icon_converttoclient&$filter=new_leadid eq ${leadId}`);
+        const l = r.success && r.value ? r.value[0] : undefined;
+        if (!l || l.riivo_websiteenquiry !== WEBSITE_ENQUIRY_NOT_FINISHED || l.icon_converttoclient === true) return false;
+        return normId(l.ttt_idnumber) === normId(person.idNumber) || normName(`${l.ttt_firstname ?? ''} ${l.ttt_lastname ?? ''}`) === normName(person.name);
+    } catch (err) {
+        console.error('[Tax enquiry] Could not read the saved enquiry:', err);
+        return false;
+    }
+}
+
+/** TTTFG-5925 (Luc and Daniel, 10 Dec 2026): step 1 ("Your details") is saved in the background when the visitor moves
+ *  on, so people who stop before submitting still reach Leads, marked Website Enquiry "Not finished": no Terms accepted,
+ *  LoE not signed, no emails. Never blocks or shows anything to the visitor: a duplicate (already a Tax client, or an
+ *  open lead) saves nothing here and is told at submit, as before. Returns the token for the browser to keep. */
+export async function saveTaxEnquiryDraft(input: TaxEnquiryDraftInput): Promise<{ saved: boolean; token?: string }> {
+    if (firstStepProblem(input)) return { saved: false };
+    if (!process.env.DYNAMICS_CLIENT_ID) return { saved: false };
+    const person = { name: `${input.firstName.trim()} ${input.surname.trim()}`, idNumber: input.idNumber };
+    try {
+        // Their own unfinished enquiry on this browser: the new answers go onto it.
+        const tokenLeadId = leadIdFromDraftToken(input.draftToken);
+        if (await ownDraftLead(tokenLeadId, person)) {
+            await saveLead(draftLeadFields(input), tokenLeadId!);
+            return { saved: true, token: mintDraftToken(tokenLeadId!) };
+        }
+        const match = await findEnquiryLead(input.email, input.idNumber, person, null);
+        if (match.isDuplicate) return { saved: false };
+        if (match.reuseLeadId) {
+            // Their earlier unfinished enquiry, a deactivated lead or an Opted Out one: step 1's answers only. Its owner,
+            // lead source and status stay until they submit (a consultant who closed it is not overruled by a visit).
+            const fields = draftLeadFields(input);
+            if (match.existingContactId) fields["riivo_ExistingContact@odata.bind"] = `/contacts(${match.existingContactId})`;
+            await saveLead(fields, match.reuseLeadId);
+            return { saved: true, token: mintDraftToken(match.reuseLeadId) };
+        }
+        // A new lead, owned and routed as a submitted enquiry would be (the link's tax consultant or associate, else
+        // TTT Tax Crew). The flows that act on a new lead wait for "Finished".
+        const created = await submitTargetData({
+            clientType: input.clientType ?? 0,
+            name: person.name,
+            email: input.email.trim(),
+            phone: input.mobile,
+            idNumber: input.idNumber,
+            message: 'Website enquiry not finished: only step 1 (Your details) was filled in. No Terms accepted yet.',
+            marketerSlug: input.marketerSlug.trim() || undefined,
+            whatsappOptIn: false,
+        // Introductory Mail Sent is set now, while the lead is CREATED (which starts no email flow), and never later: the
+        // CRM's intro flow fires when it changes on an existing lead, and would email the intro and LoE pack at submit.
+        }, 'tax', { sendEmails: false, skipLoeLink: true, extraLeadFields: { ...draftLeadFields(input), riivo_introductorymailsent: true } });
+        const leadId = 'dynamicsId' in created ? created.dynamicsId : null;
+        return leadId ? { saved: true, token: mintDraftToken(leadId) } : { saved: false };
+    } catch (err) {
+        console.error('[Tax enquiry] Background save of step 1 failed (submit saves everything anyway):', err);
+        return { saved: false };
+    }
+}
+
 export async function submitTaxEnquiry(input: TaxEnquiryInput): Promise<TaxEnquiryResult> {
     const problem = firstProblem(input);
     if (problem) return { success: false, error: problem };
@@ -1028,7 +1155,37 @@ export async function submitTaxEnquiry(input: TaxEnquiryInput): Promise<TaxEnqui
     ].filter(Boolean).join('\n');
     const codes = sourceCodesFor(input.incomeTypes);
 
-    const result = await submitTargetData({
+    // TTTFG-5925 (10 Dec 2026): carry on with the lead step 1 saved (this browser's token), or with the person's own
+    // unfinished enquiry, deactivated or Opted Out lead from before (matched by ID number). Already a Tax client, or an
+    // open lead: the duplicate screen, as before. When the lookup itself fails the enquiry is still saved, as a new lead.
+    const person = { name: fullName, idNumber: input.idNumber };
+    const tokenLeadId = leadIdFromDraftToken(input.draftToken);
+    let reuseLeadId: string | null = null;
+    let existingContactId: string | null = null;
+    if (process.env.DYNAMICS_CLIENT_ID) {
+        try {
+            const match = await findEnquiryLead(input.email, input.idNumber, person, tokenLeadId);
+            if (match.isDuplicate) {
+                const entered = input.referralCode.trim().toLowerCase(), own = (match.referralCodeOnFile || '').trim().toLowerCase();
+                return { success: false, duplicate: entered && own && entered === own ? 'own-code' : match.kind };
+            }
+            existingContactId = match.existingContactId;
+            reuseLeadId = (await ownDraftLead(tokenLeadId, person)) ? tokenLeadId : match.reuseLeadId;
+        } catch (err) {
+            console.error('[Tax enquiry] Lead lookup failed; saving as a new lead:', err);
+            reuseLeadId = (await ownDraftLead(tokenLeadId, person)) ? tokenLeadId : null;
+        }
+    }
+    // Submitted: "Finished" (the flows that waited start now), and a lead carried on with is active again (also out
+    // of Opted Out), with this enquiry's routing, answers and WhatsApp choice (the latest answer wins).
+    const carryOn: Record<string, unknown> = { riivo_websiteenquiry: WEBSITE_ENQUIRY_FINISHED };
+    if (reuseLeadId) {
+        carryOn.statecode = 0;
+        carryOn.statuscode = 1;
+        if (existingContactId) carryOn["riivo_ExistingContact@odata.bind"] = `/contacts(${existingContactId})`;
+    }
+
+    const save = (existingLeadId?: string) => submitTargetData({
         clientType: input.clientType ?? 0,
         name: fullName,
         email: input.email.trim(),
@@ -1043,12 +1200,17 @@ export async function submitTaxEnquiry(input: TaxEnquiryInput): Promise<TaxEnqui
     }, 'tax', {
         sendEmails: false,
         skipLoeLink: true,
+        existingLeadId,
         extraLeadFields: {
+            ...(existingLeadId ? carryOn : { riivo_websiteenquiry: WEBSITE_ENQUIRY_FINISHED }),
             // Daniel, 9 Dec 2026: the enquiry sends its own welcome email and the T&Cs tick is the LoE, so the CRM's first
             // Lead Conversion Process stage (Introductory Mail Sent, locked on the form) is done. Set ON CREATE only: the
             // flows that email the intro and LoE pack fire when this column is CHANGED on an existing lead, not on a new one
             // (proven in Dev 9 Dec: a lead created with it set started neither).
-            riivo_introductorymailsent: true,
+            // 10 Dec 2026: so it is never set on an UPDATE. The lead step 1 made already has it (set when created); a
+            // deactivated or Opted Out lead carried on with keeps what it had, because setting it would email the client
+            // the CRM's intro and LoE pack. (Prod's intro flow has its own unmanaged copy, so no flow filter reaches it.)
+            ...(existingLeadId ? {} : { riivo_introductorymailsent: true }),
             riivo_introductorymailsenddate: new Date().toISOString(),
             ttt_firstname: firstName,
             ttt_lastname: surname,
@@ -1074,6 +1236,16 @@ export async function submitTaxEnquiry(input: TaxEnquiryInput): Promise<TaxEnqui
             } : {}),
         },
     });
+    let result: Awaited<ReturnType<typeof save>>;
+    try {
+        result = await save(reuseLeadId ?? undefined);
+    } catch (err) {
+        // The lead carried on with is gone or cannot take the update (a consultant deleted it meanwhile): a new lead,
+        // with the usual duplicate check.
+        if (!reuseLeadId || !/not found|does not exist/i.test(err instanceof Error ? err.message : String(err))) throw err;
+        console.warn('[Tax enquiry] Could not update the earlier lead; saving a new one:', err);
+        result = await save();
+    }
     if ('duplicate' in result && result.duplicate) return { success: false, duplicate: result.duplicate };
     if ('simulated' in result && result.simulated) {
         console.warn('[Tax enquiry] Dynamics not configured: nothing saved, no emails sent.', { name: fullName, incomeTypes: input.incomeTypes, sourceCodes: codes, services: input.services });

@@ -199,6 +199,20 @@ export interface TaxEnquiryInput {
     referralSource: string;
     marketerSlug: string;
     userAgent?: string;
+    /** TTTFG-5925 (10 Dec 2026): the token of the lead step 1 saved in the background, if that save worked. */
+    draftToken?: string;
+}
+
+/** Step 1 ("Your details"), saved in the background before the rest (TTTFG-5925, Luc and Daniel, 10 Dec 2026). */
+export type TaxEnquiryDraftInput = Pick<TaxEnquiryInput, 'firstName' | 'surname' | 'mobile' | 'email' | 'idNumber' | 'taxNumber' | 'clientType' | 'marketerSlug'> & {
+    /** The token the last save gave this browser, if any. */
+    draftToken?: string;
+};
+
+/** Step 1's checks: the same as the form's, for the server to run again before it saves anything. */
+export function firstStepProblem(x: TaxEnquiryDraftInput): string {
+    return [check.firstName(x.firstName), check.surname(x.surname), check.mobile(x.mobile), check.email(x.email), check.idNumber(x.idNumber),
+        check.taxNumber(x.taxNumber), check.clientType(x.clientType)].find(Boolean) ?? '';
 }
 
 /** Every check the form runs, in one place, for the server to run again. Returns the first problem, or ''. */

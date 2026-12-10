@@ -15,7 +15,7 @@ import { getServiceBranding, TAX_ENQUIRY_NEXT_STEPS } from '@/app/lib/email-temp
 
 /** Phone and reply address for the thank-you screen, from the same branding as the emails (never typed in twice). */
 const TAX_BRAND = getServiceBranding('tax');
-import { getIndustries, getTaxLinkPeople, submitTaxEnquiry } from '../actions';
+import { getIndustries, getTaxLinkPeople, saveTaxEnquiryDraft, submitTaxEnquiry } from '../actions';
 import { notifyOnboardingSubmitted, notifyTaxFormOpen } from '@/app/lib/embed-events';
 import { duplicateText, type DuplicateKind } from '@/app/lib/duplicate-text';
 import WhatsAppOptIn from './ui/WhatsAppOptIn';
@@ -27,6 +27,8 @@ const LETTERS = /[^A-Za-zÀ-ÖØ-öø-ÿ '’-]/g;
 const ACCOUNT_NAME_CHARS = /[^A-Za-zÀ-ÖØ-öø-ÿ .&'’-]/g;
 
 type Errors = Partial<Record<string, string>>;
+/** The browser's token for its saved, unfinished Tax enquiry (TTTFG-5925). */
+const DRAFT_KEY = 'ttt.taxEnquiry.draft';
 
 const EMPTY: TaxEnquiryInput = {
     firstName: '', surname: '', mobile: '', email: '', idNumber: '', taxNumber: '', clientType: 0,
@@ -50,6 +52,33 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
     const [done, setDone] = useState(false);
     const [duplicate, setDuplicate] = useState<null | DuplicateKind>(null);
     const top = useRef<HTMLDivElement>(null);
+    // TTTFG-5925 (Luc and Daniel, 10 Dec 2026): step 1 is saved in the background when the visitor moves on, so a drop-off
+    // still reaches Leads ("Not finished"). The token of that lead stays in this browser, so the rest of the form, and a
+    // later visit, add to the same lead. Storage can be blocked (a private window, the WordPress iframe in Safari): then
+    // the server matches them by ID number instead.
+    const draftToken = useRef<string | undefined>(undefined);
+    const savedStep1 = useRef('');
+    const saving = useRef<Promise<void> | null>(null);
+    useEffect(() => { try { draftToken.current = localStorage.getItem(DRAFT_KEY) || undefined; } catch { /* storage blocked */ } }, []);
+    const keepToken = (t: string | undefined) => {
+        draftToken.current = t;
+        try { if (t) localStorage.setItem(DRAFT_KEY, t); else localStorage.removeItem(DRAFT_KEY); } catch { /* storage blocked */ }
+    };
+    /** Saves step 1 when its answers changed since the last save. Never waits and never shows anything; saves run one
+     *  after another, so a quick Back and Next cannot make two leads. */
+    const saveStep1 = () => {
+        const answers = { firstName: d.firstName, surname: d.surname, mobile: d.mobile, email: d.email, idNumber: d.idNumber, taxNumber: d.taxNumber, clientType: d.clientType, marketerSlug: d.marketerSlug };
+        const key = JSON.stringify(answers);
+        if (key === savedStep1.current) return;
+        savedStep1.current = key;
+        saving.current = (saving.current ?? Promise.resolve()).then(async () => {
+            try {
+                const r = await saveTaxEnquiryDraft({ ...answers, draftToken: draftToken.current });
+                if (r.token) keepToken(r.token);
+                if (!r.saved && savedStep1.current === key) savedStep1.current = ''; // tried again on the next Next
+            } catch (e) { console.error('Background save failed (submit saves everything):', e); if (savedStep1.current === key) savedStep1.current = ''; }
+        });
+    };
 
     useEffect(() => { getIndustries().then(setIndustries).catch(console.error); }, []);
     // The host page hides its welcome block while this form is open, and shows it again when the visitor goes back to
@@ -112,7 +141,7 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
         });
         io.observe(el);
     };
-    const go = (n: number) => { setStep(n); setFailed(''); revealTop(); };
+    const go = (n: number) => { if (step === 0 && n > 0) saveStep1(); setStep(n); setFailed(''); revealTop(); };
     /** Submit keeps the page where it was too (Daniel, 7 Dec 2026): the thank-you or duplicate screen moves the page only
      *  when its top is out of sight. Runs after the screen has rendered, so the ref holds the new screen. */
     useEffect(() => { if (done || duplicate) revealTop(); }, [done, duplicate]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -139,9 +168,11 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
         if (!stepOk(4)) { showFirstProblem(); return; }
         setBusy(true); setFailed('');
         try {
-            const r = await submitTaxEnquiry({ ...d, userAgent: navigator.userAgent });
-            if ('duplicate' in r && r.duplicate) { setDuplicate(r.duplicate); return; }
+            await saving.current; // the step 1 save finishes first, so submit completes that lead instead of making another
+            const r = await submitTaxEnquiry({ ...d, userAgent: navigator.userAgent, draftToken: draftToken.current });
+            if ('duplicate' in r && r.duplicate) { keepToken(undefined); setDuplicate(r.duplicate); return; }
             if (!r.success) { setFailed(r.error || 'Your enquiry was not sent. Please try again.'); return; }
+            keepToken(undefined);
             setDone(true); notifyOnboardingSubmitted('tax');
         } catch (e) {
             console.error('Tax enquiry failed:', e);
