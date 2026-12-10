@@ -1100,6 +1100,19 @@ export async function saveTaxEnquiryDraft(input: TaxEnquiryDraftInput): Promise<
             // lead source and status stay until they submit (a consultant who closed it is not overruled by a visit).
             const fields = draftLeadFields(input);
             if (match.existingContactId) fields["riivo_ExistingContact@odata.bind"] = `/contacts(${match.existingContactId})`;
+            // Daniel, 10 Dec 2026: a drop-off has the same owner and tax consultant as a submitted enquiry. When they came
+            // through a consultant's or associate's link, that person takes the lead now, as on a new lead.
+            if (input.marketerSlug.trim()) {
+                try {
+                    const m = await resolveMarketer(input.marketerSlug, { taxConsultants: true });
+                    if (m) {
+                        fields["ownerid@odata.bind"] = `/systemusers(${m.id})`;
+                        fields[m.taxConsultant ? "riivo_TaxConsultant@odata.bind" : "riivo_Marketer@odata.bind"] = `/systemusers(${m.id})`;
+                        fields.riivo_leadsource = LEAD_SOURCE_TAX_CONSULTANT;
+                        if (!m.taxConsultant) fields.riivo_marketerattribution = MARKETER_ATTRIBUTION_MAGIC_LINK;
+                    }
+                } catch (err) { console.error('[Tax enquiry] Marketer lookup failed for the saved enquiry:', err); }
+            }
             await saveLead(fields, match.reuseLeadId);
             return { saved: true, token: mintDraftToken(match.reuseLeadId) };
         }

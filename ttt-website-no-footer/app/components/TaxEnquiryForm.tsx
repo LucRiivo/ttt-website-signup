@@ -15,7 +15,7 @@ import { getServiceBranding, TAX_ENQUIRY_NEXT_STEPS } from '@/app/lib/email-temp
 
 /** Phone and reply address for the thank-you screen, from the same branding as the emails (never typed in twice). */
 const TAX_BRAND = getServiceBranding('tax');
-import { getIndustries, getTaxLinkPeople, saveTaxEnquiryDraft, submitTaxEnquiry } from '../actions';
+import { getIndustries, getTaxLinkPeople, submitTaxEnquiry } from '../actions';
 import { notifyOnboardingSubmitted, notifyTaxFormOpen } from '@/app/lib/embed-events';
 import { duplicateText, type DuplicateKind } from '@/app/lib/duplicate-text';
 import WhatsAppOptIn from './ui/WhatsAppOptIn';
@@ -59,6 +59,10 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
     const draftToken = useRef<string | undefined>(undefined);
     const savedStep1 = useRef('');
     const saving = useRef<Promise<void> | null>(null);
+    // The ?marketer= slug as the URL has it, from the first moment: a visitor who fills in step 1 before the link lookup
+    // answers still saves the lead with the link's person (the server checks the slug). Found 10 Dec 2026.
+    const urlSlug = useRef('');
+    useEffect(() => { const s = (new URLSearchParams(window.location.search).get('marketer') || '').trim().toLowerCase(); if (/^[a-z0-9-]{1,40}$/.test(s)) urlSlug.current = s; }, []);
     useEffect(() => { try { draftToken.current = localStorage.getItem(DRAFT_KEY) || undefined; } catch { /* storage blocked */ } }, []);
     const keepToken = (t: string | undefined) => {
         draftToken.current = t;
@@ -67,13 +71,15 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
     /** Saves step 1 when its answers changed since the last save. Never waits and never shows anything; saves run one
      *  after another, so a quick Back and Next cannot make two leads. */
     const saveStep1 = () => {
-        const answers = { firstName: d.firstName, surname: d.surname, mobile: d.mobile, email: d.email, idNumber: d.idNumber, taxNumber: d.taxNumber, clientType: d.clientType, marketerSlug: d.marketerSlug };
+        const answers = { firstName: d.firstName, surname: d.surname, mobile: d.mobile, email: d.email, idNumber: d.idNumber, taxNumber: d.taxNumber, clientType: d.clientType, marketerSlug: d.marketerSlug || urlSlug.current };
         const key = JSON.stringify(answers);
         if (key === savedStep1.current) return;
         savedStep1.current = key;
         saving.current = (saving.current ?? Promise.resolve()).then(async () => {
             try {
-                const r = await saveTaxEnquiryDraft({ ...answers, draftToken: draftToken.current });
+                // keepalive: the browser finishes the save even if the tab is closed straight after Next (10 Dec 2026).
+                const res = await fetch('/api/tax-enquiry/draft', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...answers, draftToken: draftToken.current }) });
+                const r: { saved: boolean; token?: string } = res.ok ? await res.json() : { saved: false };
                 if (r.token) keepToken(r.token);
                 if (!r.saved && savedStep1.current === key) savedStep1.current = ''; // tried again on the next Next
             } catch (e) { console.error('Background save failed (submit saves everything):', e); if (savedStep1.current === key) savedStep1.current = ''; }
@@ -169,7 +175,7 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
         setBusy(true); setFailed('');
         try {
             await saving.current; // the step 1 save finishes first, so submit completes that lead instead of making another
-            const r = await submitTaxEnquiry({ ...d, userAgent: navigator.userAgent, draftToken: draftToken.current });
+            const r = await submitTaxEnquiry({ ...d, marketerSlug: d.marketerSlug || urlSlug.current, userAgent: navigator.userAgent, draftToken: draftToken.current });
             if ('duplicate' in r && r.duplicate) { keepToken(undefined); setDuplicate(r.duplicate); return; }
             if (!r.success) { setFailed(r.error || 'Your enquiry was not sent. Please try again.'); return; }
             keepToken(undefined);
