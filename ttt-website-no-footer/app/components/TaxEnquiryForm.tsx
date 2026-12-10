@@ -284,8 +284,8 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
                     {step === 3 && <>
                         <Title icon={Briefcase}>About you</Title>
                         <Lead>A little background so your consultant is prepared before they call. <span className="text-slate-500">All optional.</span></Lead>
-                        {/* Luc, 10 Dec 2026: one field per row (was three across). */}
-                        <div className="max-w-md">
+                        {/* Luc, 10 Dec 2026: one field per row (was three across), each the full width of the card (Daniel, 10 Dec). */}
+                        <div>
                             <Field label="Job title" id="jobTitle" icon={User} error={err.jobTitle}>
                                 <input id="jobTitle" {...bad(err.jobTitle)} className={cls(err.jobTitle)} value={d.jobTitle} maxLength={60} placeholder="e.g. Sales manager" onChange={e => set('jobTitle', e.target.value)} />
                             </Field>
