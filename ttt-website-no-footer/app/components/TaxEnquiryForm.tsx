@@ -247,17 +247,18 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
                     {step === 3 && <>
                         <Title icon={Briefcase}>About you</Title>
                         <Lead>A little background so your consultant is prepared before they call. <span className="text-slate-500">All optional.</span></Lead>
-                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-3 sm:gap-x-4">
-                            <Field wide label="Job title" id="jobTitle" icon={User} error={err.jobTitle}>
+                        {/* Luc, 10 Dec 2026: one field per row (was three across). */}
+                        <div className="max-w-md">
+                            <Field label="Job title" id="jobTitle" icon={User} error={err.jobTitle}>
                                 <input id="jobTitle" {...bad(err.jobTitle)} className={cls(err.jobTitle)} value={d.jobTitle} maxLength={60} placeholder="e.g. Sales manager" onChange={e => set('jobTitle', e.target.value)} />
                             </Field>
-                            <Field wide label="Company name" id="company" icon={Building2} error={err.company}>
+                            <Field label="Company name" id="company" icon={Building2} error={err.company}>
                                 <input id="company" {...bad(err.company)} className={cls(err.company)} value={d.company} maxLength={80} placeholder="e.g. Acme (Pty) Ltd" onChange={e => set('company', e.target.value)} />
                             </Field>
-                            <Field wide label="Industry" id="industry" icon={Building2}>
+                            <Field label="Industry" id="industry" icon={Building2}>
                                 <IndustryPicker id="industry" className={cls()} options={industryNames} value={industryLabel} onPick={pickIndustry} />
                             </Field>
-                            {otherBox && <Field wide label="Your industry" id="otherIndustry" icon={MessageSquare} error={err.otherIndustry}>
+                            {otherBox && <Field label="Your industry" id="otherIndustry" icon={MessageSquare} error={err.otherIndustry}>
                                 <input id="otherIndustry" {...bad(err.otherIndustry)} className={cls(err.otherIndustry)} value={d.otherIndustry} maxLength={60} placeholder="Type your industry" onChange={e => set('otherIndustry', e.target.value)} />
                             </Field>}
                         </div>

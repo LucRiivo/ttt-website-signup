@@ -423,7 +423,7 @@ export function buildTaxEnquiryClientHtml(p: { firstName: string; referenceId: s
                 </td></tr>
                 <tr><td style="padding:32px 32px 12px;">
                     <p style="${text}">Hi ${esc(p.firstName)},</p>
-                    <p style="${text}">Welcome to <strong>${esc(b.brandName)}</strong>, and thank you for signing up and agreeing to our Terms and Conditions. A copy of what you accepted is attached for your records.</p>
+                    <p style="${text}">Welcome to <strong>${esc(b.brandName)}</strong>, we are glad to have you on board.</p>
                     <p style="${text}">Here is what happens next:</p>
                     <ol style="margin:0 0 16px;padding-left:22px;${font}font-size:15px;color:#1f2933;line-height:1.6;">${steps}</ol>
                     <p style="${text}">We look forward to working with you.</p>
