@@ -19,7 +19,7 @@ import {
 } from "./lib/loe-pdf";
 import { LOE_DOCUMENT_VERSION } from "./components/LoeTermsContent";
 import type { DuplicateKind } from "./lib/duplicate-text";
-import { birthDateFromSaId, firstProblem, firstStepProblem, type TaxEnquiryDraftInput, HELP_WITH, INCOME_OTHER, INCOME_TYPES, sourceCodesFor, type TaxEnquiryInput } from "./lib/tax-enquiry";
+import { birthDateFromSaId, draftLastStep, draftProblem, firstProblem, type TaxEnquiryDraftInput, HELP_WITH, WEBSITE_LAST_STEP, INCOME_OTHER, INCOME_TYPES, sourceCodesFor, type TaxEnquiryInput } from "./lib/tax-enquiry";
 
 export async function getIndustries() {
     try {
@@ -1062,6 +1062,66 @@ function draftLeadFields(x: TaxEnquiryDraftInput): Record<string, unknown> {
     };
 }
 
+/** The notes the draft writes start with this; only notes that still start with it are rewritten by a later save, so a
+ *  consultant's own notes on a lead carried on with are never overwritten (TTTFG-5925, 11 Dec 2026). */
+const DRAFT_NOTES_PREFIX = 'Service Type: tax\n\nMessage: Website enquiry not finished';
+
+/** Sections 2 to 4 of a draft as lead columns (the same columns submit writes), and the lines for the lead's notes in
+ *  submit's format, so My Day and the team read a drop-off's answers the same way (TTTFG-5925, Daniel, 11 Dec 2026). */
+async function draftSections(x: TaxEnquiryDraftInput): Promise<{ fields: Record<string, unknown>; message: string }> {
+    const last = draftLastStep(x);
+    const fields: Record<string, unknown> = {};
+    const lines = [`Website enquiry not finished: ${last === 1 ? 'only section 1 (Your details)' : `sections 1 to ${last} of 5`} filled in. No Terms accepted yet.`];
+    if (last >= 2) {
+        const income = x.incomeTypes ?? [];
+        const codes = sourceCodesFor(income);
+        fields.riivo_incometypes = income.join(',');
+        fields.riivo_sourcecode = codes.length ? codes.join(',') : null;
+        lines.push(`Income: ${INCOME_TYPES.filter(t => income.includes(t.value)).map(t => (t.value === INCOME_OTHER && x.otherIncome?.trim() ? `Other: ${x.otherIncome.trim()}` : t.label)).join(', ')}`);
+    }
+    if (last >= 3) {
+        fields.riivo_requestedservice = (x.services ?? []).join('; ');
+        fields.riivo_helpwith = x.helpWith;
+        lines.push(`Service: ${(x.services ?? []).join(', ')}`, `Help with: ${HELP_WITH.find(h => h.value === x.helpWith)?.label ?? ''}`);
+    }
+    if (x.taxNumber) lines.push(`Tax number: ${x.taxNumber}`);
+    if (last >= 4) {
+        let industryId = x.industryId && GUID_RE.test(x.industryId) ? x.industryId : '';
+        let typed = x.industryId === 'other' ? (x.otherIndustry ?? '').trim() : '';
+        if (!industryId && typed) {
+            try {
+                const hit = (await getIndustries()).find((i: { id: string; name: string }) => i.name.toLowerCase() === typed.toLowerCase());
+                if (hit) { industryId = hit.id; typed = ''; }
+            } catch { /* kept as text */ }
+        }
+        if (industryId) fields["riivo_Industry_lookup@odata.bind"] = `/riivo_industries(${industryId})`;
+        fields.riivo_otherindustry = typed || null;
+        fields.riivo_jobtitle = x.jobTitle?.trim() || null;
+        fields.riivo_company = x.company?.trim() || null;
+        if (x.jobTitle?.trim()) lines.push(`Job title: ${x.jobTitle.trim()}`);
+        if (x.company?.trim()) lines.push(`Company: ${x.company.trim()}`);
+        if (typed) lines.push(`Industry: ${typed}`);
+    }
+    return { fields, message: lines.join('\n') };
+}
+
+/** The section stamp for a save onto an existing lead: last saved is now; the last section finished only ever goes up
+ *  (Back then Next writes the lower section's answers but keeps the higher number). When the lead cannot be read the
+ *  number is left alone rather than risk lowering it. The notes are rewritten only when they are still the draft's own
+ *  and this save is not behind the lead's section. */
+async function draftStamp(leadId: string, last: number, message: string): Promise<Record<string, unknown>> {
+    const out: Record<string, unknown> = { riivo_websitelastsaved: new Date().toISOString() };
+    try {
+        const r = await getRecords('new_leads', `?$select=riivo_websitelaststep,riivo_notes&$filter=new_leadid eq ${leadId}`);
+        const l = r.success && r.value ? r.value[0] : undefined;
+        if (!l) return out;
+        const current = WEBSITE_LAST_STEP.indexOf(l.riivo_websitelaststep) + 1; // 0 when empty
+        if (last > current) out.riivo_websitelaststep = WEBSITE_LAST_STEP[last - 1];
+        if (last >= current && typeof l.riivo_notes === 'string' && l.riivo_notes.startsWith(DRAFT_NOTES_PREFIX)) out.riivo_notes = `Service Type: tax\n\nMessage: ${message}`;
+    } catch (err) { console.error('[Tax enquiry] Could not read the lead before stamping the section:', err); }
+    return out;
+}
+
 /** The browser's own unfinished enquiry may be carried on with when it is still unfinished, not converted, and the
  *  answers are still this person: the same ID number OR the same full name, so correcting a typo in one of them keeps the
  *  lead, while someone else on the same computer (another ID and another name) gets their own. */
@@ -1083,22 +1143,27 @@ async function ownDraftLead(leadId: string | null, person: { name: string; idNum
  *  LoE not signed, no emails. Never blocks or shows anything to the visitor: a duplicate (already a Tax client, or an
  *  open lead) saves nothing here and is told at submit, as before. Returns the token for the browser to keep. */
 export async function saveTaxEnquiryDraft(input: TaxEnquiryDraftInput): Promise<{ saved: boolean; token?: string }> {
-    if (firstStepProblem(input)) return { saved: false };
+    // 11 Dec 2026: every Next sends this with the section just finished (1 to 4) and the answers so far; each finished
+    // section is checked again here, and nothing is saved when one fails.
+    if (draftProblem(input)) return { saved: false };
     if (!process.env.DYNAMICS_CLIENT_ID) return { saved: false };
     const person = { name: `${input.firstName.trim()} ${input.surname.trim()}`, idNumber: input.idNumber };
+    const last = draftLastStep(input);
     try {
+        const sections = await draftSections(input);
         // Their own unfinished enquiry on this browser: the new answers go onto it.
         const tokenLeadId = leadIdFromDraftToken(input.draftToken);
         if (await ownDraftLead(tokenLeadId, person)) {
-            await saveLead(draftLeadFields(input), tokenLeadId!);
+            await saveLead({ ...draftLeadFields(input), ...sections.fields, ...(await draftStamp(tokenLeadId!, last, sections.message)) }, tokenLeadId!);
             return { saved: true, token: mintDraftToken(tokenLeadId!) };
         }
         const match = await findEnquiryLead(input.email, input.idNumber, person, null);
         if (match.isDuplicate) return { saved: false };
         if (match.reuseLeadId) {
-            // Their earlier unfinished enquiry, a deactivated lead or an Opted Out one: step 1's answers only. Its owner,
+            // Their earlier unfinished enquiry, a deactivated lead or an Opted Out one: the answers so far only. Its owner,
             // lead source and status stay until they submit (a consultant who closed it is not overruled by a visit).
-            const fields = draftLeadFields(input);
+            // Its notes are rewritten only when they are still the draft's own (draftStamp).
+            const fields = { ...draftLeadFields(input), ...sections.fields, ...(await draftStamp(match.reuseLeadId, last, sections.message)) };
             if (match.existingContactId) fields["riivo_ExistingContact@odata.bind"] = `/contacts(${match.existingContactId})`;
             // Daniel, 10 Dec 2026: a drop-off has the same owner and tax consultant as a submitted enquiry. When they came
             // through a consultant's or associate's link, that person takes the lead now, as on a new lead.
@@ -1124,16 +1189,22 @@ export async function saveTaxEnquiryDraft(input: TaxEnquiryDraftInput): Promise<
             email: input.email.trim(),
             phone: input.mobile,
             idNumber: input.idNumber,
-            message: 'Website enquiry not finished: only step 1 (Your details) was filled in. No Terms accepted yet.',
+            message: sections.message,
             marketerSlug: input.marketerSlug.trim() || undefined,
             whatsappOptIn: false,
         // Introductory Mail Sent is set now, while the lead is CREATED (which starts no email flow), and never later: the
         // CRM's intro flow fires when it changes on an existing lead, and would email the intro and LoE pack at submit.
-        }, 'tax', { sendEmails: false, skipLoeLink: true, extraLeadFields: { ...draftLeadFields(input), riivo_introductorymailsent: true } });
+        }, 'tax', {
+            sendEmails: false, skipLoeLink: true,
+            extraLeadFields: {
+                ...draftLeadFields(input), ...sections.fields, riivo_introductorymailsent: true,
+                riivo_websitelaststep: WEBSITE_LAST_STEP[last - 1], riivo_websitelastsaved: new Date().toISOString(),
+            },
+        });
         const leadId = 'dynamicsId' in created ? created.dynamicsId : null;
         return leadId ? { saved: true, token: mintDraftToken(leadId) } : { saved: false };
     } catch (err) {
-        console.error('[Tax enquiry] Background save of step 1 failed (submit saves everything anyway):', err);
+        console.error('[Tax enquiry] Background save of a section failed (submit saves everything anyway):', err);
         return { saved: false };
     }
 }
@@ -1224,6 +1295,9 @@ export async function submitTaxEnquiry(input: TaxEnquiryInput): Promise<TaxEnqui
             // deactivated or Opted Out lead carried on with keeps what it had, because setting it would email the client
             // the CRM's intro and LoE pack. (Prod's intro flow has its own unmanaged copy, so no flow filter reaches it.)
             ...(existingLeadId ? {} : { riivo_introductorymailsent: true }),
+            // 11 Dec 2026: submitted is section 5 (Confirm), the highest, so it never lowers the number.
+            riivo_websitelaststep: WEBSITE_LAST_STEP[4],
+            riivo_websitelastsaved: new Date().toISOString(),
             riivo_introductorymailsenddate: new Date().toISOString(),
             ttt_firstname: firstName,
             ttt_lastname: surname,

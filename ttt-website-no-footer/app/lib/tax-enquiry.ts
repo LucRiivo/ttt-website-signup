@@ -203,16 +203,47 @@ export interface TaxEnquiryInput {
     draftToken?: string;
 }
 
-/** Step 1 ("Your details"), saved in the background before the rest (TTTFG-5925, Luc and Daniel, 10 Dec 2026). */
+/** new_lead.riivo_websitelaststep (TTTFG-5925, Daniel, 11 Dec 2026): the last section of the enquiry the person finished.
+ *  Index 0 is section 1 "Your details" ... index 4 is section 5 "Confirm" (set when they submit). */
+export const WEBSITE_LAST_STEP = [463630001, 463630002, 463630003, 463630004, 463630005] as const;
+
+/** A background save of the sections finished so far (TTTFG-5925). Step 1 ("Your details") since 10 Dec 2026; since
+ *  11 Dec 2026 every Next saves its section too, so the lead shows which section they stopped at. */
 export type TaxEnquiryDraftInput = Pick<TaxEnquiryInput, 'firstName' | 'surname' | 'mobile' | 'email' | 'idNumber' | 'taxNumber' | 'clientType' | 'marketerSlug'> & {
     /** The token the last save gave this browser, if any. */
     draftToken?: string;
-};
+    /** The section just finished, 1 to 4 (1 when left out). The answers of sections 2 to lastStep come with it. */
+    lastStep?: number;
+} & Partial<Pick<TaxEnquiryInput, 'incomeTypes' | 'otherIncome' | 'services' | 'helpWith' | 'industryId' | 'otherIndustry' | 'jobTitle' | 'company'>>;
+
+/** The section a draft says it finished: a whole number from 1 to 4, else 1. */
+export const draftLastStep = (x: Pick<TaxEnquiryDraftInput, 'lastStep'>): number =>
+    typeof x.lastStep === 'number' && Number.isInteger(x.lastStep) && x.lastStep >= 1 && x.lastStep <= 4 ? x.lastStep : 1;
 
 /** Step 1's checks: the same as the form's, for the server to run again before it saves anything. */
 export function firstStepProblem(x: TaxEnquiryDraftInput): string {
     return [check.firstName(x.firstName), check.surname(x.surname), check.mobile(x.mobile), check.email(x.email), check.idNumber(x.idNumber),
         check.taxNumber(x.taxNumber), check.clientType(x.clientType)].find(Boolean) ?? '';
+}
+
+const GUID_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The checks of every section a draft says it finished (the form's own Next checks), for the server to run again. */
+export function draftProblem(x: TaxEnquiryDraftInput): string {
+    const last = draftLastStep(x);
+    const income = x.incomeTypes ?? [], services = x.services ?? [];
+    const list = [
+        firstStepProblem(x),
+        last >= 2 && !(income.length && income.every(v => INCOME_TYPES.some(t => t.value === v))) ? 'Tick at least one type of income.' : '',
+        last >= 2 && income.includes(INCOME_OTHER) ? check.otherText(x.otherIncome ?? '', 'what other income you receive') : '',
+        last >= 3 && !(services.length && services.every(v => (SERVICES as readonly string[]).includes(v))) ? 'Choose at least one service.' : '',
+        last >= 3 && !HELP_WITH.some(h => h.value === x.helpWith) ? 'Choose what you would like help with.' : '',
+        last >= 4 && !!x.industryId && x.industryId !== 'other' && !GUID_ID.test(x.industryId) ? 'Choose your industry.' : '',
+        last >= 4 && x.industryId === 'other' ? check.otherText(x.otherIndustry ?? '', 'your industry') : '',
+        last >= 4 ? check.jobTitle(x.jobTitle ?? '') : '',
+        last >= 4 ? check.company(x.company ?? '') : '',
+    ];
+    return list.find(Boolean) ?? '';
 }
 
 /** Every check the form runs, in one place, for the server to run again. Returns the first problem, or ''. */

@@ -52,12 +52,13 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
     const [done, setDone] = useState(false);
     const [duplicate, setDuplicate] = useState<null | DuplicateKind>(null);
     const top = useRef<HTMLDivElement>(null);
-    // TTTFG-5925 (Luc and Daniel, 10 Dec 2026): step 1 is saved in the background when the visitor moves on, so a drop-off
-    // still reaches Leads ("Not finished"). The token of that lead stays in this browser, so the rest of the form, and a
-    // later visit, add to the same lead. Storage can be blocked (a private window, the WordPress iframe in Safari): then
+    // TTTFG-5925 (Luc and Daniel, 10 Dec 2026): each section is saved in the background when the visitor moves on (step 1
+    // since 10 Dec, every section since 11 Dec), so a drop-off still reaches Leads ("Not finished") and shows where it
+    // stopped. The token of that lead stays in this browser, so the rest of the form, and a later visit, add to the same
+    // lead. Storage can be blocked (a private window, the WordPress iframe in Safari): then
     // the server matches them by ID number instead.
     const draftToken = useRef<string | undefined>(undefined);
-    const savedStep1 = useRef('');
+    const lastSaved = useRef('');
     const saving = useRef<Promise<void> | null>(null);
     // The ?marketer= slug as the URL has it, from the first moment: a visitor who fills in step 1 before the link lookup
     // answers still saves the lead with the link's person (the server checks the slug). Found 10 Dec 2026.
@@ -68,23 +69,50 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
         draftToken.current = t;
         try { if (t) localStorage.setItem(DRAFT_KEY, t); else localStorage.removeItem(DRAFT_KEY); } catch { /* storage blocked */ }
     };
-    /** Saves step 1 when its answers changed since the last save. Never waits and never shows anything; saves run one
-     *  after another, so a quick Back and Next cannot make two leads. */
-    const saveStep1 = () => {
-        const answers = { firstName: d.firstName, surname: d.surname, mobile: d.mobile, email: d.email, idNumber: d.idNumber, taxNumber: d.taxNumber, clientType: d.clientType, marketerSlug: d.marketerSlug || urlSlug.current };
+    /** Saves waiting for the one before them to finish, in order (sent at once when the tab closes, see below). */
+    const pending = useRef<Record<string, unknown>[]>([]);
+    const post = (answers: Record<string, unknown>) =>
+        // keepalive: the browser finishes the save even if the tab is closed straight after Next (10 Dec 2026).
+        fetch('/api/tax-enquiry/draft', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...answers, draftToken: draftToken.current }) });
+    /** TTTFG-5925 (Daniel, 11 Dec 2026): every Next saves the sections finished so far, with the number of the section
+     *  just finished (1 to 4), so a lead that stops shows where it stopped. The server never lowers that number, so Back
+     *  then Next is safe. Sent only when the answers changed since the last save. Never waits and never shows anything;
+     *  saves run one after another, so a quick Back and Next cannot make two leads. */
+    const saveSections = (lastStep: number) => {
+        const answers: Record<string, unknown> = {
+            firstName: d.firstName, surname: d.surname, mobile: d.mobile, email: d.email, idNumber: d.idNumber, taxNumber: d.taxNumber,
+            clientType: d.clientType, marketerSlug: d.marketerSlug || urlSlug.current, lastStep,
+            ...(lastStep >= 2 ? { incomeTypes: d.incomeTypes, otherIncome: d.otherIncome } : {}),
+            ...(lastStep >= 3 ? { services: d.services, helpWith: d.helpWith } : {}),
+            ...(lastStep >= 4 ? { industryId: d.industryId, otherIndustry: d.otherIndustry, jobTitle: d.jobTitle, company: d.company } : {}),
+        };
         const key = JSON.stringify(answers);
-        if (key === savedStep1.current) return;
-        savedStep1.current = key;
+        if (key === lastSaved.current) return;
+        lastSaved.current = key;
+        pending.current.push(answers);
         saving.current = (saving.current ?? Promise.resolve()).then(async () => {
+            const at = pending.current.indexOf(answers);
+            if (at < 0) return; // sent already when the tab closed
+            pending.current.splice(at, 1);
             try {
-                // keepalive: the browser finishes the save even if the tab is closed straight after Next (10 Dec 2026).
-                const res = await fetch('/api/tax-enquiry/draft', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...answers, draftToken: draftToken.current }) });
+                const res = await post(answers);
                 const r: { saved: boolean; token?: string } = res.ok ? await res.json() : { saved: false };
                 if (r.token) keepToken(r.token);
-                if (!r.saved && savedStep1.current === key) savedStep1.current = ''; // tried again on the next Next
-            } catch (e) { console.error('Background save failed (submit saves everything):', e); if (savedStep1.current === key) savedStep1.current = ''; }
+                if (!r.saved && lastSaved.current === key) lastSaved.current = ''; // tried again on the next Next
+            } catch (e) { console.error('Background save failed (submit saves everything):', e); if (lastSaved.current === key) lastSaved.current = ''; }
         });
     };
+    // A save still waiting for the one before it would be lost when the tab closes, so it goes at once. Only when the
+    // lead is known (a token), so the two requests can never make two leads.
+    useEffect(() => {
+        const flush = () => {
+            if (!pending.current.length || !draftToken.current) return;
+            const all = pending.current; pending.current = [];
+            for (const p of all) void post(p).catch(() => undefined);
+        };
+        window.addEventListener('pagehide', flush);
+        return () => window.removeEventListener('pagehide', flush);
+    }, []);
 
     useEffect(() => { getIndustries().then(setIndustries).catch(console.error); }, []);
     // The host page hides its welcome block while this form is open, and shows it again when the visitor goes back to
@@ -147,7 +175,7 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
         });
         io.observe(el);
     };
-    const go = (n: number) => { if (step === 0 && n > 0) saveStep1(); setStep(n); setFailed(''); revealTop(); };
+    const go = (n: number) => { if (n > step) saveSections(Math.min(n, 4)); setStep(n); setFailed(''); revealTop(); };
     /** Submit keeps the page where it was too (Daniel, 7 Dec 2026): the thank-you or duplicate screen moves the page only
      *  when its top is out of sight. Runs after the screen has rendered, so the ref holds the new screen. */
     useEffect(() => { if (done || duplicate) revealTop(); }, [done, duplicate]); // eslint-disable-line react-hooks/exhaustive-deps
