@@ -149,9 +149,12 @@ function Rich({ text }: { text: string }) {
     return <>{parts.map((p, i) => (i % 2 ? <strong key={i} className="font-semibold text-slate-900">{p}</strong> : p))}</>;
 }
 
-export default function LoeTermsContent() {
+/** `termsOnly`: start at "Standard Terms and Conditions", as the PDF does (the website Tax enquiry, Daniel 14 Dec 2026).
+ *  The LoE signing page shows the Letter of Engagement first. */
+export default function LoeTermsContent({ termsOnly = false }: { termsOnly?: boolean }) {
     return (
         <div className="text-slate-800 text-sm leading-relaxed space-y-6">
+            {!termsOnly && <>
             <header className="border-b border-slate-200 pb-4">
                 <h2 className="text-xl font-bold text-slate-900">Letter of Engagement for Tax Services</h2>
             </header>
@@ -212,6 +215,7 @@ export default function LoeTermsContent() {
             </section>
 
             <hr className="my-6 border-slate-200" />
+            </>}
 
             <header>
                 <h2 className="text-xl font-bold text-slate-900">Standard Terms and Conditions</h2>

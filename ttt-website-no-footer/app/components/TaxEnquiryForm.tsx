@@ -340,12 +340,11 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
                         {marketer && <Field wide label="Your TTT Business Associate" id="marketer" icon={User}>
                             <input id="marketer" className={`${cls()} bg-slate-100 text-slate-700 cursor-not-allowed`} value={marketer.displayName} readOnly aria-readonly="true" tabIndex={-1} />
                         </Field>}
+                        <div className="mb-3.5 col-span-2 sm:col-span-1 min-w-0">
+                            <label htmlFor="notes" className="flex justify-between gap-2 text-sm font-medium text-slate-700 mb-1.5"><span>Anything else we should know? <span className="text-slate-500 font-normal">(optional)</span></span><span className="text-xs text-slate-500 font-normal">{d.notes.length}/500</span></label>
+                            <textarea id="notes" rows={1} maxLength={500} value={d.notes} onChange={e => set('notes', e.target.value)} placeholder="e.g. a SARS issue or a deadline"
+                                className="block w-full px-3 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#0077BB] focus:border-[#0077BB] focus:outline-none bg-slate-50 focus:bg-white text-slate-900 placeholder-slate-400 sm:text-sm shadow-sm resize-y min-h-[46px]" />
                         </div>
-                        <div className="mb-4">
-                            <label htmlFor="notes" className="block text-sm font-medium text-slate-700 mb-1.5">Is there anything else we should know? <span className="text-slate-500 font-normal">(optional)</span></label>
-                            <textarea id="notes" rows={3} maxLength={500} value={d.notes} onChange={e => set('notes', e.target.value)} placeholder="e.g. deadlines, a current SARS issue, or specific tax questions"
-                                className="block w-full px-3 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#0077BB] focus:border-[#0077BB] focus:outline-none bg-slate-50 focus:bg-white text-slate-900 placeholder-slate-400 sm:text-sm shadow-sm" />
-                            <span className="block text-xs text-slate-500 mt-1">{d.notes.length} / 500 characters</span>
                         </div>
                         {/* Daniel, 9 Dec 2026 (after the demo, option A): "I agree to TTT Tax Services' Terms and Conditions",
                             ticked to start; the link opens the full Letter of Engagement here as a drop-down, with the email and
@@ -353,30 +352,32 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
                         {/* Daniel, 14 Dec 2026: "Your agreement" card. The full text (Letter of Engagement + Dec 2026 Standard T&Cs)
                             in a grey scroll box, Download PDF opens the Dec 2026 PDF, the acceptance tick sits under the box (ticked to
                             start). The WhatsApp choice stays at the end of the text, inside the scroll (Daniel, 9 Dec 2026). */}
-                        <div className={`border rounded-xl mb-1 bg-white p-4 ${err.acceptedTerms ? 'border-red-400' : 'border-slate-200'}`}>
-                            <div className="flex items-center justify-between gap-3 mb-3">
+                        <div className={`border rounded-xl mb-1 bg-white p-3.5 ${err.acceptedTerms ? 'border-red-400' : 'border-slate-200'}`}>
+                            <div className="flex items-center justify-between gap-3 mb-2">
                                 <h4 className="font-semibold text-slate-800">Your agreement</h4>
                                 <a href={TERMS_PDF} target="_blank" rel="noopener noreferrer"
                                     className="inline-flex items-center gap-1.5 text-sm font-medium text-[#0077BB] hover:underline underline-offset-2">
                                     <Download size={16} aria-hidden="true" />Download PDF</a>
                             </div>
-                            <div className="max-h-80 overflow-y-auto overscroll-contain p-4 bg-slate-50 border border-slate-200 rounded-lg" tabIndex={0} aria-label="Letter of Engagement and Terms and Conditions">
-                                <LoeTermsContent />
+                            <div className="max-h-28 overflow-y-auto overscroll-contain p-4 bg-slate-50 border border-slate-200 rounded-lg" tabIndex={0} aria-label="Terms and Conditions">
+                                <LoeTermsContent termsOnly />
                                 <div className="mt-5 pt-4 border-t border-slate-200 space-y-2.5">
                                     <WhatsAppOptIn className="!p-0 !border-0 !bg-transparent" label="Communications about my tax journey" checked={d.whatsappOptIn} onChange={v => set('whatsappOptIn', v)} />
                                 </div>
                             </div>
-                            <label htmlFor="terms" className="flex gap-3 items-start text-sm text-slate-700 mt-3.5 cursor-pointer">
+                            <label htmlFor="terms" className="flex gap-3 items-start text-sm text-slate-700 mt-2.5 cursor-pointer">
                                 <input id="terms" type="checkbox" className="w-[18px] h-[18px] mt-0.5 flex-none accent-[#0077BB]" checked={d.acceptedTerms} onChange={e => set('acceptedTerms', e.target.checked)} />
                                 <span>I have read and accept the Letter of Engagement and Terms and Conditions. <Req /></span>
                             </label>
                         </div>
                         <Err msg={err.acceptedTerms} />
                         {/* Daniel, 14 Dec 2026: tax updates (T&Cs clause 11.3), ticked to start; saved to the lead's riivo_emailoptin. */}
-                        <div className="border border-slate-200 rounded-xl mt-4 bg-white p-4">
-                            <h4 className="font-semibold text-slate-800 flex items-center gap-2"><CalendarClock size={18} className="text-[#0077BB]" aria-hidden="true" />Tax deadlines &amp; tips</h4>
-                            <p className="text-sm text-slate-600 mt-1">We&rsquo;ll remind you of filing and provisional tax dates so you never pay a penalty.</p>
-                            <label htmlFor="taxUpdates" className="flex gap-3 items-center text-sm text-slate-700 mt-3 cursor-pointer">
+                        <div className="border border-slate-200 rounded-xl mt-3 bg-white p-3.5 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
+                            <div className="flex-1 min-w-0">
+                                <h4 className="font-semibold text-slate-800 flex items-center gap-2"><CalendarClock size={18} className="text-[#0077BB]" aria-hidden="true" />Tax deadlines &amp; tips</h4>
+                                <p className="text-sm text-slate-600 mt-0.5">We&rsquo;ll remind you of filing and provisional tax dates so you never pay a penalty.</p>
+                            </div>
+                            <label htmlFor="taxUpdates" className="flex gap-2.5 items-center text-sm text-slate-700 cursor-pointer sm:flex-none">
                                 <input id="taxUpdates" type="checkbox" className="w-[18px] h-[18px] flex-none accent-[#0077BB]" checked={d.marketingOptIn} onChange={e => set('marketingOptIn', e.target.checked)} />
                                 <span>Keep me updated (untick to opt out)</span>
                             </label>
