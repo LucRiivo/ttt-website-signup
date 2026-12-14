@@ -359,7 +359,7 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
                                     className="inline-flex items-center gap-1.5 text-sm font-medium text-[#0077BB] hover:underline underline-offset-2">
                                     <Download size={16} aria-hidden="true" />Download PDF</a>
                             </div>
-                            <div className="max-h-28 overflow-y-auto overscroll-contain p-4 bg-slate-50 border border-slate-200 rounded-lg" tabIndex={0} aria-label="Terms and Conditions">
+                            <div className="max-h-56 overflow-y-auto overscroll-contain p-4 bg-slate-50 border border-slate-200 rounded-lg" tabIndex={0} aria-label="Terms and Conditions">
                                 <LoeTermsContent termsOnly />
                                 <div className="mt-5 pt-4 border-t border-slate-200 space-y-2.5">
                                     <WhatsAppOptIn className="!p-0 !border-0 !bg-transparent" label="Communications about my tax journey" checked={d.whatsappOptIn} onChange={v => set('whatsappOptIn', v)} />
@@ -372,13 +372,12 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
                         </div>
                         <Err msg={err.acceptedTerms} />
                         {/* Daniel, 14 Dec 2026: tax updates (T&Cs clause 11.3), ticked to start; saved to the lead's riivo_emailoptin. */}
-                        <div className="border border-slate-200 rounded-xl mt-3 bg-white p-3.5 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
-                            <div className="flex-1 min-w-0">
-                                <h4 className="font-semibold text-slate-800 flex items-center gap-2"><CalendarClock size={18} className="text-[#0077BB]" aria-hidden="true" />Tax deadlines &amp; tips</h4>
-                                <p className="text-sm text-slate-600 mt-0.5">We&rsquo;ll remind you of filing and provisional tax dates so you never pay a penalty.</p>
-                            </div>
-                            <label htmlFor="taxUpdates" className="flex gap-2.5 items-center text-sm text-slate-700 cursor-pointer sm:flex-none">
-                                <input id="taxUpdates" type="checkbox" className="w-[18px] h-[18px] flex-none accent-[#0077BB]" checked={d.marketingOptIn} onChange={e => set('marketingOptIn', e.target.checked)} />
+                        <div className="border border-slate-200 rounded-xl mt-3 bg-white p-3.5">
+                            <h4 className="font-semibold text-slate-800 flex items-center gap-2"><CalendarClock size={18} className="text-[#0077BB]" aria-hidden="true" />Tax deadlines &amp; tips</h4>
+                            <p className="text-sm text-slate-600 mt-0.5">We&rsquo;ll remind you of filing and provisional tax dates so you never pay a penalty.</p>
+                            {/* Under the text, in the same place as the agreement's tick (Daniel, 14 Dec 2026). */}
+                            <label htmlFor="taxUpdates" className="flex gap-3 items-start text-sm text-slate-700 mt-2.5 cursor-pointer">
+                                <input id="taxUpdates" type="checkbox" className="w-[18px] h-[18px] mt-0.5 flex-none accent-[#0077BB]" checked={d.marketingOptIn} onChange={e => set('marketingOptIn', e.target.checked)} />
                                 <span>Keep me updated (untick to opt out)</span>
                             </label>
                         </div>
