@@ -6,8 +6,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
     User, Mail, Smartphone, IdCard, FileText, Coins, Briefcase, Building2, MessageSquare, ChevronLeft, ChevronRight,
-    CheckCircle2, ChevronDown, Tag, Info, Share2, Phone, Check, Send, Users,
+    CheckCircle2, Tag, Info, Share2, Phone, Check, Send, Users, Download, CalendarClock,
 } from 'lucide-react';
+/** Daniel, 14 Dec 2026: "Download PDF" on the agreement card opens the Dec 2026 Terms and Conditions. */
+const TERMS_PDF = '/terms/TTT-Tax-Services-Terms-and-Conditions-Dec-2026.pdf';
 import LoeTermsContent from './LoeTermsContent';
 import IndustryPicker from './IndustryPicker';
 import TaxNumberHelp from './TaxNumberHelp';
@@ -35,8 +37,8 @@ const EMPTY: TaxEnquiryInput = {
     incomeTypes: [], otherIncome: '', services: [], helpWith: null, industryId: '', otherIndustry: '', jobTitle: '', company: '',
     bankName: '', accountName: '', accountType: '', accountNumber: '', branchCode: '',
     // Daniel, 9 Dec 2026 (after the demo, option A): the Terms, email and WhatsApp ticks start ticked.
-    // Daniel, 9 Dec 2026: no marketing-email tick on the enquiry (not used), so it stays off.
-    notes: '', acceptedTerms: true, marketingOptIn: false, whatsappOptIn: true, referralCode: '', referralSource: '', marketerSlug: '',
+    // Daniel, 14 Dec 2026: marketingOptIn is the "Tax deadlines & tips" tick (T&Cs clause 11.3), ticked to start.
+    notes: '', acceptedTerms: true, marketingOptIn: true, whatsappOptIn: true, referralCode: '', referralSource: '', marketerSlug: '',
 };
 
 export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
@@ -46,7 +48,6 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
     const [industries, setIndustries] = useState<{ id: string; name: string }[]>([]);
     const [otherBox, setOtherBox] = useState(false);
     const [marketer, setMarketer] = useState<{ slug: string; displayName: string } | null>(null);
-    const [terms, setTerms] = useState(false); // the Terms and Conditions drop-down is open
     const [busy, setBusy] = useState(false);
     const [failed, setFailed] = useState('');
     const [done, setDone] = useState(false);
@@ -349,22 +350,37 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
                         {/* Daniel, 9 Dec 2026 (after the demo, option A): "I agree to TTT Tax Services' Terms and Conditions",
                             ticked to start; the link opens the full Letter of Engagement here as a drop-down, with the email and
                             WhatsApp choices (also ticked to start) at its bottom. Was a pop-up with the two ticks below. */}
-                        <div className={`border rounded-xl mb-1 bg-blue-50 ${err.acceptedTerms ? 'border-red-400' : 'border-[#0077BB]'}`}>
-                            <label htmlFor="terms" className="flex gap-3 items-start text-sm text-slate-700 p-3.5 cursor-pointer">
-                                <input id="terms" type="checkbox" className="w-[18px] h-[18px] mt-0.5 flex-none accent-[#0077BB]" checked={d.acceptedTerms} onChange={e => set('acceptedTerms', e.target.checked)} />
-                                <span>I agree to TTT Tax Services&rsquo;{' '}
-                                    <button type="button" aria-expanded={terms} aria-controls="terms-text" className="font-medium text-[#0077BB] underline underline-offset-2 inline-flex items-center gap-0.5"
-                                        onClick={e => { e.preventDefault(); setTerms(o => !o); }}>Terms and Conditions<ChevronDown size={15} aria-hidden="true" className={`transition-transform ${terms ? 'rotate-180' : ''}`} /></button>. <Req /></span>
-                            </label>
-                            {terms && <div id="terms-text" className="mx-3.5 mb-3.5 bg-white border border-slate-200 rounded-lg">
-                                {/* Daniel, 9 Dec 2026: the WhatsApp choice ("Communications about my tax journey") comes at the end of the text, inside the scroll (not pinned). */}
-                                <div className="max-h-80 overflow-y-auto overscroll-contain p-4" tabIndex={0}><LoeTermsContent />
+                        {/* Daniel, 14 Dec 2026: "Your agreement" card. The full text (Letter of Engagement + Dec 2026 Standard T&Cs)
+                            in a grey scroll box, Download PDF opens the Dec 2026 PDF, the acceptance tick sits under the box (ticked to
+                            start). The WhatsApp choice stays at the end of the text, inside the scroll (Daniel, 9 Dec 2026). */}
+                        <div className={`border rounded-xl mb-1 bg-white p-4 ${err.acceptedTerms ? 'border-red-400' : 'border-slate-200'}`}>
+                            <div className="flex items-center justify-between gap-3 mb-3">
+                                <h4 className="font-semibold text-slate-800">Your agreement</h4>
+                                <a href={TERMS_PDF} target="_blank" rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1.5 text-sm font-medium text-[#0077BB] hover:underline underline-offset-2">
+                                    <Download size={16} aria-hidden="true" />Download PDF</a>
+                            </div>
+                            <div className="max-h-80 overflow-y-auto overscroll-contain p-4 bg-slate-50 border border-slate-200 rounded-lg" tabIndex={0} aria-label="Letter of Engagement and Terms and Conditions">
+                                <LoeTermsContent />
                                 <div className="mt-5 pt-4 border-t border-slate-200 space-y-2.5">
                                     <WhatsAppOptIn className="!p-0 !border-0 !bg-transparent" label="Communications about my tax journey" checked={d.whatsappOptIn} onChange={v => set('whatsappOptIn', v)} />
-                                </div></div>
-                            </div>}
+                                </div>
+                            </div>
+                            <label htmlFor="terms" className="flex gap-3 items-start text-sm text-slate-700 mt-3.5 cursor-pointer">
+                                <input id="terms" type="checkbox" className="w-[18px] h-[18px] mt-0.5 flex-none accent-[#0077BB]" checked={d.acceptedTerms} onChange={e => set('acceptedTerms', e.target.checked)} />
+                                <span>I have read and accept the Letter of Engagement and Terms and Conditions. <Req /></span>
+                            </label>
                         </div>
                         <Err msg={err.acceptedTerms} />
+                        {/* Daniel, 14 Dec 2026: tax updates (T&Cs clause 11.3), ticked to start; saved to the lead's riivo_emailoptin. */}
+                        <div className="border border-slate-200 rounded-xl mt-4 bg-white p-4">
+                            <h4 className="font-semibold text-slate-800 flex items-center gap-2"><CalendarClock size={18} className="text-[#0077BB]" aria-hidden="true" />Tax deadlines &amp; tips</h4>
+                            <p className="text-sm text-slate-600 mt-1">We&rsquo;ll remind you of filing and provisional tax dates so you never pay a penalty.</p>
+                            <label htmlFor="taxUpdates" className="flex gap-3 items-center text-sm text-slate-700 mt-3 cursor-pointer">
+                                <input id="taxUpdates" type="checkbox" className="w-[18px] h-[18px] flex-none accent-[#0077BB]" checked={d.marketingOptIn} onChange={e => set('marketingOptIn', e.target.checked)} />
+                                <span>Keep me updated (untick to opt out)</span>
+                            </label>
+                        </div>
                         {failed && <div role="alert" className="mt-4 p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-700">{failed}</div>}
                     </>}
                 </div>

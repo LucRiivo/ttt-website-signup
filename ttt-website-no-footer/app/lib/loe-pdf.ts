@@ -55,6 +55,9 @@ const PAGE1_COORDS = {
 };
 
 const LOE_SOURCE_PATH = path.join(process.cwd(), "public", "attachments", "tax-letter-of-engagement.pdf");
+// Daniel, 14 Dec 2026: the Standard Terms and Conditions are the Dec 2026 PDF. The signed copy keeps page 1 of the LoE
+// source (the Letter of Engagement with its fields) and takes the T&Cs pages from this file instead of the old ones.
+const TERMS_PDF_PATH = path.join(process.cwd(), "public", "terms", "TTT-Tax-Services-Terms-and-Conditions-Dec-2026.pdf");
 
 export async function loadLoeSourceBytes(): Promise<Uint8Array> {
     const buffer = await readFile(LOE_SOURCE_PATH);
@@ -112,6 +115,16 @@ export async function buildSignedLoePdf(
 
     if (!formFieldsFilled && pdfDoc.getPageCount() > 0) {
         fillLoePage1(pdfDoc.getPage(0), helvetica, metadata, signatureImage);
+    }
+
+    try {
+        const terms = await PDFDocument.load(await readFile(TERMS_PDF_PATH));
+        const copied = await pdfDoc.copyPages(terms, terms.getPageIndices());
+        while (pdfDoc.getPageCount() > 1) pdfDoc.removePage(pdfDoc.getPageCount() - 1);
+        copied.forEach((p) => pdfDoc.addPage(p));
+    } catch (err) {
+        // Without the file the old T&Cs pages stay, so the signed copy is never missing its terms.
+        console.error("[LoE PDF] Could not add the Dec 2026 Terms and Conditions:", err);
     }
 
     const page = pdfDoc.addPage([595.28, 841.89]); // A4 portrait
@@ -187,7 +200,7 @@ export async function buildSignedLoePdf(
     drawRow("Source SHA-256:", hashSourceDocument(sourceBytes));
     drawRow("Client IP:", metadata.ipAddress || "Not recorded");
     drawRow("User agent:", metadata.userAgent || "Not recorded");
-    drawRow("POPIA marketing opt-out:", metadata.optOutMarketing ? "Yes, opted out" : "No, consent given");
+    drawRow("Tax updates (cl. 11.3):", metadata.optOutMarketing ? "Opted out" : "Yes, keep me updated");
 
     cursorY -= 10;
     page.drawText("Acknowledgement", {

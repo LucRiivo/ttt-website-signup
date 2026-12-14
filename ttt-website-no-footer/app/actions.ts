@@ -1360,7 +1360,7 @@ export async function submitTaxEnquiry(input: TaxEnquiryInput): Promise<TaxEnqui
             idNumber: input.idNumber, taxNumber: input.taxNumber, bankName: input.bankName.trim(), accountName: input.accountName.trim(),
             accountType: input.accountType, accountNumber: input.accountNumber, branchCode: input.branchCode,
             email: input.email.trim(), phone: input.mobile, physicalAddress: '', industry: industryName,
-            acceptanceMethod: 'Ticked "I agree to TTT Financial Group\'s Terms & Conditions" on the website Tax enquiry',
+            acceptanceMethod: 'Ticked "I have read and accept the Letter of Engagement and Terms and Conditions" on the website Tax enquiry',
         };
         const signedFilename = `TTT-LoE-Accepted-${signedAtIso.slice(0, 10)}-${leadId.slice(0, 8)}.pdf`;
         let signedPdfBase64 = '';
@@ -1378,7 +1378,7 @@ export async function submitTaxEnquiry(input: TaxEnquiryInput): Promise<TaxEnqui
                     documentbody: signedPdfBase64,
                     mimetype: 'application/pdf',
                     isdocument: true,
-                    notetext: `Reference: ${referenceId}\nAccepted by: ${fullName}\nAccepted at: ${signedAtIso}\nHow: ticked "I agree" on the website Tax enquiry\nDocument version: ${LOE_DOCUMENT_VERSION}\nIP: ${ipAddress || 'n/a'}\nMarketing emails: ${input.marketingOptIn ? 'yes' : 'no'}`,
+                    notetext: `Reference: ${referenceId}\nAccepted by: ${fullName}\nAccepted at: ${signedAtIso}\nHow: ticked "I have read and accept the Letter of Engagement and Terms and Conditions" on the website Tax enquiry\nDocument version: ${LOE_DOCUMENT_VERSION}\nIP: ${ipAddress || 'n/a'}\nTax updates (clause 11.3): ${input.marketingOptIn ? 'yes' : 'opted out'}`,
                     'objectid_new_lead@odata.bind': `/new_leads(${leadId})`,
                 });
             } catch (err) { console.error('[Tax enquiry] Failed to save the accepted LoE note:', err); }

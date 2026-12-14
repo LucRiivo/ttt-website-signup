@@ -1,16 +1,159 @@
 import React from 'react';
 
-export const LOE_DOCUMENT_VERSION = "2025-04-tax-loe-v1";
+// Daniel, 14 Dec 2026: the Standard Terms and Conditions are the Dec 2026 text (public/terms/TTT-Tax-Services-Terms-and-
+// Conditions-Dec-2026.pdf), with the PDF's numbering. The Letter of Engagement part stays. No address footer or branding.
+// My Day reads riivo_loereference "T&Cs <version> / <reference>", so a new text needs a new version here.
+export const LOE_DOCUMENT_VERSION = "2026-12-tax-tcs-v2";
+
+/** [number, text, level]: level 1 is a sub-clause (1.1.1), indented. A lead-in ends with "." and is bolded by `lead`. */
+type Clause = [string, string, 0 | 1, string?];
+type Section = { title: string; clauses: Clause[] };
+
+const TERMS_INTRO = 'These Terms and Conditions of Service should be read together with the engagement letter for tax services and may be adapted to suit the requirements of TTT Tax Services. The Engagement Letter and these Terms and Conditions of Service together constitute the entire Agreement between TTT Tax Services and the Client regarding the Services as outlined in the Scope of Work.';
+
+const SECTIONS: Section[] = [
+    { title: 'DEFINITIONS', clauses: [
+        ['1.1.', 'Unless the context indicates otherwise, the following terms shall have the meanings set out below:', 0],
+        ['1.1.1.', '"Agreement" means the Letter of Engagement, these Terms and Conditions of Service, and any annexures or schedules attached hereto.', 1],
+        ['1.1.2.', '"Business Day" means any day of the week other than a Saturday, Sunday, or public holiday designated in terms of the Public Holidays Act, No 36 of 1994.', 1],
+        ['1.1.3.', '"Client" means the individual or entity (be it a natural or juristic person) that enters into an agreement with TTT Tax Services for professional tax and accounting services.', 1],
+        ['1.1.4.', '"Engagement" means the Agreement.', 1],
+        ['1.1.5.', '"Letter of Engagement" means the document signed by both parties outlining the engagement scope and incorporating these Terms and Conditions of Service.', 1],
+        ['1.1.6.', '"POPIA" means the Protection of Personal Information Act 4 of 2013.', 1],
+        ['1.1.7.', '"SARS" means the South African Revenue Service.', 1],
+        ['1.1.8.', '"Services" means the professional tax and accounting services provided by TTT Tax Services as described in the Agreement.', 1],
+        ['1.1.9.', '"TTT Tax Services" means TTT Tax Services including its partners, directors, employees, agents, and contractors.', 1],
+        ['1.1.10.', '"TTT Financial Group" means TTT Tax Services together with its related entities and subsidiaries, including its financial advisory and insurance businesses.', 1],
+        ['1.1.11.', '"VAT" means Value Added Tax payable at the prevailing rate in terms of the Value Added Tax Act, No 89 of 1991 or any subsequent legislation pertaining to VAT in the Republic of South Africa.', 1],
+    ] },
+    { title: 'GENERAL PRINCIPLES', clauses: [
+        ['2.1.', 'In providing the Services, TTT Tax Services shall under no circumstances:', 0],
+        ['2.1.1.', 'assume any management responsibilities for the Client;', 1],
+        ['2.1.2.', 'act as a legal representative for the Client;', 1],
+        ['2.1.3.', "make decisions regarding the Client's business affairs.", 1],
+        ['2.2.', 'The Client shall be solely responsible for:', 0],
+        ['2.2.1.', 'making all management decisions related to the engagement and its business affairs;', 1],
+        ['2.2.2.', 'designating a qualified representative to oversee the Services;', 1],
+        ['2.2.3.', 'providing and ensuring the accuracy of financial records and source documents;', 1],
+        ['2.2.4.', 'establishing and maintaining effective internal controls;', 1],
+        ['2.2.5.', 'monitoring ongoing business activities.', 1],
+        ['2.3.', 'The Agreement shall be governed by the laws of South Africa, and any disputes will be subject to South African jurisdiction and shall constitute the sole agreement between the parties and no other conditions, stipulations, warranties or representations not included in this agreement may be relied upon.', 0],
+        ['2.4.', 'No amendment or waiver of any of the terms of this Agreement shall be valid unless in writing and signed by both parties and this agreement shall novate and supersede any prior agreements entered into by and between the parties or representations made.', 0],
+        ['2.5.', 'Any relaxation, indulgence or delay by either party in exercising, or any failure by either party to exercise, any right under this Agreement shall not be construed as a waiver of that right and shall not affect the ability of that party subsequently to exercise that right or to pursue any remedy, nor shall any indulgence constitute a waiver of any other right (whether against that party or any other person).', 0],
+        ['2.6.', 'If any provision is deemed invalid or unenforceable, the remainder of the Agreement shall remain in force. No provision herein shall be construed against or interpreted to the disadvantage of a party by reason of such party having or being deemed to have structured, drafted and/or introduced such provision.', 0],
+        ['2.7.', 'TTT Tax Services may at its sole discretion and election subcontract certain services in terms of the Agreement but remains responsible for its obligations. The Client may not subcontract any of its obligations in terms of the Agreement.', 0],
+        ['2.8.', 'TTT Tax Services and the Client are independent persons and shall not act as agents of each other.', 0],
+        ['2.9.', 'This Agreement may be executed (electronically or otherwise) in any number of identical counterparts, all of which when taken together shall constitute one agreement. Any single counterpart or a set of counterparts taken together which, in either case, are executed by the parties shall constitute a full original of this Agreement for all purposes.', 0],
+    ] },
+    { title: 'SERVICE DELIVERY', clauses: [
+        ['3.1.', 'The Client appoints TTT Tax Services to provide it with the necessary accounting and taxation services as from the signature date of this Agreement. Such services shall include but not be limited to:', 0],
+        ['3.1.1.', 'Income tax compliance and advice;', 1],
+        ['3.1.2.', 'VAT, PAYE, and other indirect tax matters;', 1],
+        ['3.1.3.', 'SARS dispute resolution (objections, appeals, ADR);', 1],
+        ['3.1.4.', 'Corporate structuring and tax planning;', 1],
+        ['3.1.5.', 'Representation in SARS audits and investigations;', 1],
+        ['3.1.6.', 'Tax due diligence and transactional reviews.', 1],
+        ['3.2.', 'The Services to be rendered shall not include legal representation in tax court proceedings or statutory audits.', 0],
+        ['3.3.', 'TTT Tax Services will provide the Services with the necessary skill, expertise and professional competence.', 0],
+        ['3.4.', 'The Client will provide timely co-operation in providing all necessary documentation for TTT Tax Services to deliver the Services effectively as and when called upon to do so. The Client shall furnish TTT Tax Services with all required financial information within a reasonable time and per the time periods as set by TTT Tax Services to ensure timely preparation of financial records, income statements, management accounts and similar documentation. Delays in providing information will impact service delivery. Should the Client fail to provide necessary documentation timeously TTT Tax Services shall under no circumstances be liable for any sanctions taken by any body or governmental entity against it or the Client, including but not limited to SARS and TTT Tax Services may at its sole election elect to cancel this Agreement should the Client fail to provide the necessary documentation timeously or to co-operate with TTT Tax Services in preparing the necessary documents for submission to SARS.', 0],
+        ['3.5.', "All documentation including, but not limited to any vouchers, invoices, source documents, certificates and/or information provided by the Client to TTT Tax Services are accepted at face value and no audits or enquiries are performed into the accuracy thereof by TTT Tax Services and as such TTT Tax Services cannot verify the accuracy thereof nor make any representations in respect thereof. The Client guarantees and warrants that all information and documentation provided is complete, current, lawful and accurate and that same constitutes a true and accurate reflection of the Client's business affairs.", 0],
+        ['3.6.', 'Should there be any material change in documentation provided by the Client to TTT Tax Services it shall inform TTT Tax Services of such changes immediately.', 0],
+        ['3.7.', 'The Client undertakes to:', 0],
+        ['3.7.1.', 'ensure the accuracy and completeness of all financial and tax records;', 1],
+        ['3.7.2.', 'review and approve all tax submissions before filing;', 1],
+        ['3.7.3.', 'provide TTT Tax Services with any communications or notices as received from SARS or any other regulatory authority within 48 hours of receiving same;', 1],
+        ['3.7.4.', 'ensure that all payments to SARS are made timeously and upon request.', 1],
+        ['3.8.', 'TTT Tax Services may, in its own discretion, assign appropriately qualified personnel to deliver the Services.', 0],
+        ['3.9.', "TTT Tax Services does not accept responsibility for any penalties or interest resulting from late submission of VAT, payroll and income tax returns due to the Client's failure to provide information in time.", 0],
+        ['3.10.', 'In so far as it may be required the Client herewith provides TTT Tax Services with the necessary consent and authority to communicate with SARS in relation to any taxation services on its behalf and / or to communicate with representatives of the Client or the Client to obtain any information and / or documentation.', 0],
+    ] },
+    { title: 'PAYMENT', clauses: [
+        ['4.1.', 'Payment for all Services shall be made by the Client upon presentation of an invoice by TTT Tax Services to it.', 0],
+        ['4.2.', 'TTT Tax Services shall levy a fee as per its hourly tariff and the Client shall be liable to make payment for all fees for Services rendered as well any disbursements and/or fines / penalties imposed.', 0],
+        ['4.3.', 'Work remains the intellectual property of TTT Tax Services until paid for.', 0],
+        ['4.4.', 'No returns or calculations will be released unless fees are settled.', 0],
+        ['4.5.', 'If the Client terminates the Services before approval, work completed to date is billable.', 0],
+    ] },
+    { title: 'INTELLECTUAL PROPERTY', clauses: [
+        ['5.1.', 'TTT Tax Services retains sole and exclusive ownership of all methodologies, software, and intellectual property developed in providing the Services.', 0],
+        ['5.2.', 'Client-provided materials remain the property of the Client.', 0],
+        ['5.3.', 'Nothing in this Agreement shall be construed as the requisite authority or consent for the Client to utilise the trade names, branding or intellectual property of TTT Tax Services.', 0],
+        ['5.4.', 'Upon termination, each party shall cease using the intellectual property of the other party.', 0],
+    ] },
+    { title: 'CONFIDENTIALITY', clauses: [
+        ['6.1.', 'TTT Tax Services undertakes to maintain strict confidentiality of all Client information, records and financial documentation, except where:', 0],
+        ['6.1.1.', 'the Client provides written consent for disclosure;', 1],
+        ['6.1.2.', 'disclosure is required by law or a regulatory authority;', 1],
+        ['6.1.3.', 'disclosure is necessary for legal proceedings or compliance with professional standards.', 1],
+        ['6.2.', 'The Client agrees to maintain the confidentiality of any proprietary tools or methodologies used by TTT Tax Services.', 0],
+        ['6.3.', 'It is recorded that TTT Tax Services is obligated to report any suspected fraudulent activities or suspicious transactions to relevant regulatory authorities.', 0],
+    ] },
+    { title: 'RECORDS', clauses: [
+        ['7.1.', 'TTT Tax Services shall maintain all Client records in safe custody for a minimum period of five years or such longer period as required by law or a regulatory authority after which Client records shall be destroyed.', 0],
+        ['7.2.', 'In the event that TTT Tax Services is requested to retrieve Client records once its mandate and performance of its obligations in the Agreement has been completed it shall be entitled to levy a reasonable fee for the retrieval of such records.', 0],
+    ] },
+    { title: 'LIMITATION OF LIABILITY', clauses: [
+        ['8.1.', 'The Client holds harmless TTT Tax Services as well as its related entities, subsidiaries, directors, shareholders, representatives and agents from and against any and all claims resulting from a negligent omission or commission in the performance of the Services, a breach of a warranty in terms of this Agreement and/or any third party claims.', 0],
+        ['8.2.', "TTT Tax Services' liability for any claim related to the Services is limited to double the professional fees charged for the specific service, excluding VAT.", 0],
+        ['8.3.', 'TTT Tax Services shall not be liable for any indirect, consequential, or incidental damages resulting from this Agreement or the provision of the services.', 0],
+        ['8.4.', 'TTT Tax Services shall not be responsible for any penalties, interest, or other charges imposed by tax authorities due to errors or omissions in information provided by the Client or due to a failure by the Client to make payment to SARS or any other authority when requested to do so.', 0],
+        ['8.5.', 'TTT Tax Services shall not be liable for any loss, damages, costs or expenses howsoever incurred as a result of misrepresentations, incorrect information/documentation, negligent or dishonest acts by the Client.', 0],
+        ['8.6.', 'In determining any liability of TTT Tax Services or its representatives or directors a court or arbitrator shall limit such liability by having regard to the contribution to the loss or damage in question by all parties concerned based upon the relative degrees of fault; it being agreed that the provisions of Section 1 of the Apportionment of Damages Act No 34 of 1956 will apply to all claims made against TTT Tax Services, and that reference in this document to the terms "dishonest" and "negligence" on the one hand and "damages" or "losses" on the other shall fall within the meaning of "fault" and "damage" respectively as contained in section 1 of the said Act.', 0],
+    ] },
+    { title: 'SURETY', clauses: [
+        ['9.1.', 'Should the Client be a juristic person TTT Tax Services may request the directors, members or representatives thereof to bind themselves as Surety to the Client for the due and proper performance of the obligations of the Client.', 0],
+    ] },
+    { title: 'BREACH AND TERMINATION', clauses: [
+        ['10.1.', 'This Agreement shall endure indefinitely until such time as it is cancelled.', 0],
+        ['10.2.', 'In the event of a breach of this Agreement, the aggrieved party shall provide the offending party with 5 days written notice to remedy its breach of this Agreement (a 20 day time period shall apply should the Consumer Protection Act 68 of 2008 find application in the event that the Client is a natural person). Should the offending party fail to remedy its breach of the Agreement the aggrieved party may:', 0],
+        ['10.2.1.', 'cancel the Agreement and claim such amounts, if any, due and owing to it;', 1],
+        ['10.2.2.', 'claim specific performance; and / or', 1],
+        ['10.2.3.', 'institute a claim for damages.', 1],
+        ['10.3.', 'Either party may terminate this Agreement for any reason whatsoever by providing 20 Business Days written notice.', 0],
+        ['10.4.', 'Termination does not relieve the Client from payment obligations for Services rendered prior to termination.', 0],
+        ['10.5.', 'TTT Tax Services may terminate this Agreement immediately by giving the Client notice of such termination if:', 0],
+        ['10.5.1.', 'the Client provides false, fraudulent or misleading information;', 1],
+        ['10.5.2.', 'the Client breaches any legal, statutory or regulatory obligations;', 1],
+        ['10.5.3.', 'any subsequent changes in law or professional regulations require termination.', 1],
+        ['10.6.', 'In the event of non-payment, TTT Tax Services reserves the right to suspend Services until all amounts due and owing have been settled in full.', 0],
+        ['10.7.', 'In the event of TTT Tax Services enforcing its rights in terms of this Agreement the Client shall be liable for its legal costs on the scale as between attorney and own client at a rate of R2,000 per hour plus VAT, including collection commission, tracing fees and costs of counsel.', 0],
+    ] },
+    { title: 'PROTECTION OF PERSONAL INFORMATION', clauses: [
+        ['11.1.', "TTT Tax Services will process the Client's personal information, as defined in POPIA, to the extent necessary to conclude and perform this Agreement, render the Services and comply with its legal obligations, including those under the Tax Administration Act 28 of 2011 and the Financial Intelligence Centre Act 38 of 2001.", 0],
+        ['11.2.', "For these purposes TTT Tax Services may share the Client's personal information with SARS and other regulatory authorities, its subcontractors, and service providers that host or process information on its behalf (including cloud, software and document-processing providers), some of whom may store or process information outside the Republic of South Africa. TTT Tax Services shall only use providers bound by appropriate confidentiality and security obligations, and the Client consents to such cross-border transfer to the extent required.", 0],
+        ['11.3.', 'As a client, the Client may receive communications from TTT Tax Services about its own tax services similar to the Services, such as filing deadlines, provisional tax and tax planning. The Client may opt out when accepting this Agreement, through the unsubscribe option in any communication, or by emailing info@ttt-tax.co.za.', 0, 'Tax updates.'],
+        ['11.4.', "TTT Tax Services shall only share the Client's contact details with other companies in the TTT Financial Group, and those companies shall only contact the Client, where the Client has consented when accepting this Agreement or later in writing (including by email). The Client may withdraw this consent at any time, after which no further contact shall be made for this purpose.", 0, 'Introductions within TTT Financial Group.'],
+        ['11.5.', 'The Client may request access to or correction of its personal information, object to its processing, or lodge a complaint with the Information Regulator. Requests may be directed to the Information Officer of TTT Tax Services at info@ttt-tax.co.za.', 0],
+        ['11.6.', "If the Client makes no selection, the Client will receive tax updates under clause 11.3 until it opts out, and will not be introduced to other TTT Financial Group companies under clause 11.4 unless it later consents in writing (including by email). Where this Agreement is accepted online, the Client's choices are recorded on the sign-up screen; otherwise the Client may mark them below:", 0],
+    ] },
+    { title: 'ANTI-MONEY LAUNDERING', clauses: [
+        ['12.1.', 'The Client herewith agrees to provide all information and documentation as may be necessary in order to allow TTT Tax Services to comply with the requirements of the Financial Intelligence Centre Act 38 of 2001. A failure to provide such information / documentation upon request shall entitle TTT Tax Services to summarily cancel the Agreement.', 0],
+    ] },
+    { title: 'LEGAL ADDRESSES & NOTICES', clauses: [
+        ['13.1.', 'The parties select their respective addresses as listed in the Engagement Letter as their respective domicilium citandi et executandi as being the addresses where they shall accept all notices and pleadings relating to this Agreement. Service of any notice or legal process actually received at an address other than the designated address shall be regarded as effective.', 0],
+        ['13.2.', 'Written notice delivered by hand or email to the designated addresses shall be deemed received on the date of delivery.', 0],
+        ['13.3.', "Either party may amend its legal address by giving five Business Days' written notice to the other party.", 0],
+    ] },
+];
+
+/** Daniel, 14 Dec 2026: clause 11.6's choices as plain lines, no tick boxes (the sign-up screen records the choices). */
+const CHOICES_11_6 = [
+    'Yes, introduce me to a TTT Financial Group adviser for a free, no-obligation chat (clause 11.4).',
+    'No thanks. I may ask my tax consultant for an introduction at any time.',
+    'Opt out of tax updates from TTT Tax Services (clause 11.3).',
+];
+
+/** Bolds "TTT Tax Services" and "Client" wherever they appear, and a definition's quoted term (Daniel, 14 Dec 2026). */
+function Rich({ text }: { text: string }) {
+    const parts = text.split(/("[^"]+" means|TTT Tax Services|\bClient\b)/);
+    return <>{parts.map((p, i) => (i % 2 ? <strong key={i} className="font-semibold text-slate-900">{p}</strong> : p))}</>;
+}
 
 export default function LoeTermsContent() {
     return (
         <div className="text-slate-800 text-sm leading-relaxed space-y-6">
             <header className="border-b border-slate-200 pb-4">
-                <p className="text-xs uppercase tracking-wider text-slate-500 mb-1">TTT Tax Services</p>
                 <h2 className="text-xl font-bold text-slate-900">Letter of Engagement for Tax Services</h2>
-                <p className="text-xs text-slate-500 mt-2">
-                    Practice Number: 5403160 &nbsp;|&nbsp; SAIT Number: 18831515 &nbsp;|&nbsp; Member: South African Institute of Tax Professionals
-                </p>
             </header>
 
             <p>
@@ -72,175 +215,23 @@ export default function LoeTermsContent() {
 
             <header>
                 <h2 className="text-xl font-bold text-slate-900">Standard Terms and Conditions</h2>
-                <p className="text-xs text-slate-500 mt-1">
-                    These Terms and Conditions of Service should be read together with the engagement letter for tax services and may be adapted to suit the requirements of TTT Tax Services. The Engagement Letter and these Terms and Conditions of Service together constitute the entire Agreement between TTT Tax Services and the Client regarding the Services as outlined in the Scope of Work.
-                </p>
+                <p className="mt-2"><Rich text={TERMS_INTRO} /></p>
             </header>
 
-            <section>
-                <h3 className="text-base font-bold text-slate-900 mt-4 mb-2">1. Definitions</h3>
-                <p>Unless the context indicates otherwise, the following terms shall have the meanings set out below:</p>
-                <ul className="list-disc pl-6 mt-2 space-y-1">
-                    <li><strong>Agreement</strong> means the Letter of Engagement, these Terms and Conditions of Service, and any annexures or schedules attached hereto.</li>
-                    <li><strong>Business Day</strong> means any day of the week other than a Saturday, Sunday, or public holiday designated in terms of the Public Holidays Act, No 36 of 1994.</li>
-                    <li><strong>Client</strong> means the individual or entity (be it a natural or juristic person) that enters into an agreement with TTT Tax Services for professional tax and accounting services.</li>
-                    <li><strong>Engagement</strong> means the Agreement.</li>
-                    <li><strong>Letter of Engagement</strong> means the document signed by both parties outlining the engagement scope and incorporating these Terms and Conditions of Service.</li>
-                    <li><strong>SARS</strong> means the South African Revenue Services.</li>
-                    <li><strong>Services</strong> means the professional tax and accounting services provided by TTT Tax Services as described in the Engagement Agreement.</li>
-                    <li><strong>TTT Tax Services</strong> means TTT Tax Services including its partners, directors, employees, agents, and contractors.</li>
-                    <li><strong>VAT</strong> means Value Added Tax payable at the prevailing rate in terms of the Value Added Tax Act, No 89 of 1991 or any subsequent legislation pertaining to VAT in the Republic of South Africa.</li>
-                </ul>
-            </section>
-
-            <section>
-                <h3 className="text-base font-bold text-slate-900 mt-6 mb-2">2. General Principles</h3>
-                <p>2.1. In providing the Services, TTT Tax Services shall under no circumstances:</p>
-                <ul className="list-disc pl-6 mt-2 space-y-1">
-                    <li>assume any management responsibilities for the Client;</li>
-                    <li>act as a legal representative for the Client;</li>
-                    <li>make decisions regarding the Client&apos;s business affairs.</li>
-                </ul>
-                <p className="mt-3">2.2. The Client shall be solely responsible for:</p>
-                <ul className="list-disc pl-6 mt-2 space-y-1">
-                    <li>making all management decisions related to the engagement and its business overseas;</li>
-                    <li>designating a qualified representative to oversee the Services;</li>
-                    <li>providing and ensuring the accuracy of financial records and source documents;</li>
-                    <li>establishing and maintaining effective internal controls;</li>
-                    <li>monitoring ongoing business activities.</li>
-                </ul>
-                <p className="mt-3">2.3. The Agreement shall be governed by the laws of South Africa, and any disputes will be subject to South African jurisdiction and shall constitute the sole agreement between the parties and no other conditions, stipulations, warranties or representations not included in this agreement may be relied upon.</p>
-                <p className="mt-2">2.4. No amendment or waiver of any of the terms of this Agreement shall be valid unless in writing and signed by both parties and this agreement shall novate and supersede any prior agreements entered into by and between the parties or representations made.</p>
-                <p className="mt-2">2.5. Any relaxation, indulgence or delay by either party in exercising, or any failure by either party to exercise, any right under this Agreement shall not be construed as a waiver of that right and shall not affect the ability of that party subsequently to exercise that right or to pursue any remedy, nor shall any indulgence constitute a waiver of any other right (whether against that party or any other person).</p>
-                <p className="mt-2">2.6. If any provision is deemed invalid or unenforceable, the remainder of the Agreement shall remain in force. No provision herein shall be construed against or interpreted to the disadvantage of a party by reason of such party having or being deemed to have structured, drafted and/or introduced such provision.</p>
-                <p className="mt-2">2.7. TTT Tax Services may at its sole discretion and election subcontract certain services in terms of the Agreement but remains responsible for its obligations. The Client may not subcontract any of its obligations in terms of the Agreement.</p>
-                <p className="mt-2">2.8. TTT Tax Services and the Client are independent persons and shall not act as agents of each other.</p>
-                <p className="mt-2">2.9. This Agreement may be executed (electronically or otherwise) in any number of identical counterparts, all of which when taken together shall constitute one agreement. Any single counterpart or a set of counterparts taken together which, in either case, are executed by the parties shall constitute a full original of this Agreement for all purposes.</p>
-            </section>
-
-            <section>
-                <h3 className="text-base font-bold text-slate-900 mt-6 mb-2">3. Service Delivery</h3>
-                <p>3.1. The Client appoints TTT Tax Services to provide it with the necessary accounting and taxation services as from the signature date of this Agreement. Such services shall include but not be limited to:</p>
-                <ul className="list-disc pl-6 mt-2 space-y-1">
-                    <li>Income tax compliance and advice;</li>
-                    <li>VAT, PAYE, and other indirect tax matters;</li>
-                    <li>SARS dispute resolution (objections, appeals, ADR);</li>
-                    <li>Corporate structuring and tax planning;</li>
-                    <li>Representation in SARS audits and investigations;</li>
-                    <li>Tax due diligence and transactional reviews.</li>
-                </ul>
-                <p className="mt-3">3.2. The Services to be rendered shall not include legal representation in tax court proceedings or statutory audits.</p>
-                <p className="mt-2">3.3. TTT Tax Services will provide the Services with the necessary skill, expertise and professional competence.</p>
-                <p className="mt-2">3.4. The Client will provide timely co-operation in providing all necessary documentation for TTT Tax Services to deliver the Services effectively as and when called upon to do so. The Client shall furnish TTT Tax Services with all required financial information within a reasonable time and per the time periods as set by TTT Tax Services to ensure timely preparation of financial records, income statements, management accounts and similar documentation. Delays in providing information will impact service delivery. Should the Client fail to provide necessary documentation timeously TTT Tax Services shall under no circumstances be liable for any sanctions taken by any body or governmental entity against it or the Client, including but not limited to SARS and TTT Tax Services may at its sole election elect to cancel this Agreement should the Client fail to provide the necessary documentation timeously or to co-operate with TTT Tax Services in preparing the necessary documents for submission to SARS.</p>
-                <p className="mt-2">3.5. All documentation including, but not limited to any vouchers, invoices, source documents, certificates and/or information provided by the Client to TTT Tax Services are accepted at face value and no audits or enquiries are performed into the accuracy thereof by TTT Tax Services and as such TTT Tax Services cannot verify the accuracy thereof nor make any representations in respect thereof. The Client guarantees and warrants that all information and documentation provided is complete, current, lawful and accurate and that same constitutes a true and accurate reflection of the Client&apos;s business affairs.</p>
-                <p className="mt-2">3.6. Should there be any material change in documentation provided by the Client to TTT Tax Services it shall inform TTT Tax Services of such changes immediately.</p>
-                <p className="mt-2">3.7. The Client undertakes to:</p>
-                <ul className="list-disc pl-6 mt-2 space-y-1">
-                    <li>ensure the accuracy and completeness of all financial and tax records;</li>
-                    <li>review and approve all tax submissions before filing;</li>
-                    <li>provide TTT Tax Services with any communications or notices as received from SARS or any other regulatory authority within 48 hours of receiving same;</li>
-                    <li>ensure that all payments to SARS are made timeously and upon request.</li>
-                </ul>
-                <p className="mt-3">3.8. TTT Tax Services may, in its own discretion, assign appropriately qualified personnel to deliver the Services.</p>
-                <p className="mt-2">3.9. TTT Tax Services does not accept responsibility for any penalties or interest resulting from late submission of VAT, payroll and income tax returns due to the Client&apos;s failure to provide information in time.</p>
-                <p className="mt-2">3.10. In so far as it may be required the Client herewith provides TTT Tax Services with the necessary consent and authority to communicate with SARS in relation to any taxation services on its behalf and / or to communicate with representatives of the Client or the Client to obtain any information and / or documentation.</p>
-            </section>
-
-            <section>
-                <h3 className="text-base font-bold text-slate-900 mt-6 mb-2">4. Payment</h3>
-                <p>4.1. Payment for all Services shall be made by the Client upon presentation of an invoice by TTT Tax Services to it.</p>
-                <p className="mt-2">4.2. TTT Tax Services shall levy a fee as per its hourly tariff and the Client shall be liable to make payment for all fees for Services rendered as well any disbursements and/or fines / penalties imposed.</p>
-                <p className="mt-2">4.3. Work remains the intellectual property of TTT until paid for.</p>
-                <p className="mt-2">4.4. No returns or calculations will be released unless fees are settled.</p>
-                <p className="mt-2">4.5. If a client terminates services before approval, work completed to date is billable.</p>
-            </section>
-
-            <section>
-                <h3 className="text-base font-bold text-slate-900 mt-6 mb-2">5. Intellectual Property</h3>
-                <p>5.1. TTT Tax Services retains sole and exclusive ownership of all methodologies, software, and intellectual property developed in providing the Services.</p>
-                <p className="mt-2">5.2. Client-provided materials remain the property of the Client.</p>
-                <p className="mt-2">5.3. Nothing in this Agreement shall be construed as the requisite authority or consent for the Client to utilise the trade names, branding or intellectual property of TTT Tax Services.</p>
-                <p className="mt-2">5.4. Upon termination, each party shall cease using the intellectual property of the other party.</p>
-            </section>
-
-            <section>
-                <h3 className="text-base font-bold text-slate-900 mt-6 mb-2">6. Confidentiality</h3>
-                <p>6.1. TTT Tax Services undertakes to maintain strict confidentiality of all Client information, records and financial documentation, except where:</p>
-                <ul className="list-disc pl-6 mt-2 space-y-1">
-                    <li>the Client provides written consent for disclosure;</li>
-                    <li>disclosure is required by law or a regulatory authority;</li>
-                    <li>disclosure is necessary for legal proceedings or compliance with professional standards.</li>
-                </ul>
-                <p className="mt-3">6.2. The Client agrees to maintain the confidentiality of any proprietary tools or methodologies used by TTT Tax Services.</p>
-                <p className="mt-2">6.3. It is recorded that TTT Tax Services is obligated to report any suspected fraudulent activities or suspicious transactions to relevant regulatory authorities.</p>
-            </section>
-
-            <section>
-                <h3 className="text-base font-bold text-slate-900 mt-6 mb-2">7. Records</h3>
-                <p>7.1. TTT Tax Services shall maintain all Client records in safe custody for a minimum period of five years or such longer period as required by law or a regulatory authority after which Client records shall be destroyed.</p>
-                <p className="mt-2">7.2. In the event that TTT Tax Services is requested to retrieve client records once its mandate and performance of its obligations in the Agreement has been completed it shall be entitled to levy a reasonable fee for the retrieval of such records.</p>
-            </section>
-
-            <section>
-                <h3 className="text-base font-bold text-slate-900 mt-6 mb-2">8. Limitation of Liability</h3>
-                <p>8.1. The Client holds harmless TTT Tax Services as well as its related entities, subsidiaries, directors, shareholders, representatives and agents from and against any and all claims resulting from a negligent omission or commission in the performance of the Services, a breach of a warranty in terms of this Agreement and/or any third party claims.</p>
-                <p className="mt-2">8.2. TTT Tax Services&apos;s liability for any claim related to the Services is limited to double the professional fees charged for the specific service, excluding VAT.</p>
-                <p className="mt-2">8.3. TTT Tax Services shall not be liable for any indirect, consequential, or incidental damages resulting from this Agreement or the provision of the services.</p>
-                <p className="mt-2">8.4. TTT Tax Services shall not be responsible for any penalties, interest, or other charges imposed by tax authorities due to errors or omissions in information provided by the Client or due to a failure by the Client to make payment to SARS or any other authority when requested to do so.</p>
-                <p className="mt-2">8.5. TTT Tax Services shall not be liable for any loss, damages, costs or expenses howsoever incurred as a result of misrepresentations, incorrect information/documentation, negligent or dishonest acts by the Client.</p>
-                <p className="mt-2">8.6. In determining any liability of TTT Tax Services or its representatives or directors a court or arbitrator shall limit such liability by having regard to the contribution to the loss or damage in question by all parties concerned based upon the relative degrees of fault; it being agreed that the provisions of Section 1 of the Apportionment of Damages Act No 34 of 1956 will apply to all claims made against TTT Tax Services, and that reference in this document to the terms &ldquo;dishonest&rdquo; and &ldquo;negligence&rdquo; on the one hand and &ldquo;damages&rdquo; or &ldquo;losses&rdquo; on the other shall fall within the meaning of &ldquo;fault&rdquo; and &ldquo;damage&rdquo; respectively as contained in section 1 of the said Act.</p>
-            </section>
-
-            <section>
-                <h3 className="text-base font-bold text-slate-900 mt-6 mb-2">9. Surety</h3>
-                <p>9.1. Should the Client be a juristic person TTT Tax Services may request the directors, members or representatives thereof to bind themselves as Surety to the Client for the due and proper performance of the obligations of the Client.</p>
-            </section>
-
-            <section>
-                <h3 className="text-base font-bold text-slate-900 mt-6 mb-2">10. Breach and Termination</h3>
-                <p>10.1. This Agreement shall endure indefinitely until such time as it is cancelled.</p>
-                <p className="mt-2">10.2. In the event of a breach of this Agreement, the aggrieved party shall provide the offending party with 5 days written notice to remedy its breach of this Agreement (a 20 day time period shall apply should the Consumer Protection Act 68 of 2008 find application in the event that the Client is a natural person). Should the offending party fail to remedy its breach of the Agreement the aggrieved party may:</p>
-                <ul className="list-disc pl-6 mt-2 space-y-1">
-                    <li>cancel the Agreement and claim such amounts, if any, due and owing to it;</li>
-                    <li>claim specific performance; and / or</li>
-                    <li>institute a claim for damages.</li>
-                </ul>
-                <p className="mt-3">10.3. Either party may terminate this Agreement for any reason whatsoever by providing 20 business days written notice.</p>
-                <p className="mt-2">10.4. Termination does not relieve the Client from payment obligations for Services rendered prior to termination.</p>
-                <p className="mt-2">10.5. TTT Tax Services may terminate this Agreement immediately by giving the Client notice of such termination if:</p>
-                <ul className="list-disc pl-6 mt-2 space-y-1">
-                    <li>the Client provides false, fraudulent or misleading information;</li>
-                    <li>the Client breaches any legal, statutory or regulatory obligations;</li>
-                    <li>any subsequent changes in law or professional regulations require termination.</li>
-                </ul>
-                <p className="mt-3">10.6. In the event of non-payment, TTT Tax Services reserves the right to suspend Services until all amounts due and owing have been settled in full.</p>
-                <p className="mt-2">10.7. In the event of TTT Tax Services enforcing its rights in terms of this Agreement the Client shall be liable for its legal costs on the scale as between attorney and own client at a rate of R2,000 per hour plus VAT, including collection commission, tracing fees and costs of counsel.</p>
-            </section>
-
-            <section>
-                <h3 className="text-base font-bold text-slate-900 mt-6 mb-2">11. Protection of Personal Information</h3>
-                <p>11.1. The Client herewith provides TTT Tax Services with the necessary consent to process its personal information as defined in the Protection of Personal Information Act 4 of 2013 and to share such personal information with any third party, either in the Republic of South Africa or abroad as may be required to perform the Services.</p>
-                <p className="mt-2">11.2. The Client herewith consents to TTT Tax Services as well as its related entities and subsidiaries comprising the TTT Financial Group contacting it to offer beneficial and related services which could assist it in properly structuring its financial affairs. You may opt out of this marketing on the signing screen below.</p>
-            </section>
-
-            <section>
-                <h3 className="text-base font-bold text-slate-900 mt-6 mb-2">12. Anti-Money Laundering</h3>
-                <p>12.1. The Client herewith agrees to provide all information and documentation as may be necessary in order to allow TTT Tax Services to comply with the requirements of the Financial Intelligence Centre Act 38 of 2001. A failure to provide such information / documentation upon request shall entitle TTT Tax Services to summarily cancel the Agreement.</p>
-            </section>
-
-            <section>
-                <h3 className="text-base font-bold text-slate-900 mt-6 mb-2">13. Legal Addresses &amp; Notices</h3>
-                <p>13.1. The parties select their respective addresses as listed in the Engagement Letter as their respective <em>domicilium citandi et executandi</em> as being the addresses where they shall accept all notices and pleadings relating to this Agreement. Service of any notice or legal process actually received at an address other than the designated address shall be regarded as effective.</p>
-                <p className="mt-2">13.2. Written notice delivered by hand or email to the designated addresses shall be deemed received on the date of delivery.</p>
-                <p className="mt-2">13.3. Either party may amend their legal address by five written days notice to the other party.</p>
-            </section>
-
-            <footer className="border-t border-slate-200 pt-4 text-xs text-slate-500 space-y-1">
-                <p><strong>Durban</strong> — Gate 4, Marwick Clock Tower, 1 Lucas Dr, Hillcrest, 3610</p>
-                <p><strong>Johannesburg</strong> — Unit 13, The Stables Office Park, Ateljee Road, Randpark Ridge, 2169</p>
-                <p><strong>Cape Town</strong> — 2a Pastorie Park, 17 Reitz Street, Audas Estate, Somerset West, 7130</p>
-                <p><strong>Port Elizabeth</strong> — 214 Geisha Crescent, Kabega Park, Port Elizabeth, 6025</p>
-            </footer>
+            {SECTIONS.map((s, i) => (
+                <section key={s.title}>
+                    <h3 className="text-base font-bold text-slate-900 mt-4 mb-2">{i + 1}. {s.title}</h3>
+                    <div className="space-y-2">
+                        {s.clauses.map(([num, text, level, lead]) => (
+                            <p key={num} className={`flex gap-2 ${level ? 'pl-8' : ''}`}>
+                                <span className="flex-none tabular-nums text-slate-600 min-w-[2.6rem]">{num}</span>
+                                <span>{lead && <strong className="font-semibold text-slate-900">{lead} </strong>}<Rich text={text} /></span>
+                            </p>
+                        ))}
+                        {s.title.startsWith('PROTECTION') && CHOICES_11_6.map(c => <p key={c} className="pl-8"><Rich text={c} /></p>)}
+                    </div>
+                </section>
+            ))}
         </div>
     );
 }

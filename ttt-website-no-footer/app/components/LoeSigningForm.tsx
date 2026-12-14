@@ -219,7 +219,7 @@ export default function LoeSigningForm({ leadId, token, prefill }: LoeSigningFor
                                         className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#0077BB] focus:ring-[#0077BB]"
                                     />
                                     <span className="text-sm text-slate-700">
-                                        <span className="font-medium">Opt out</span> of marketing about beneficial and related services from TTT Financial Group (clause 11.2).
+                                        <span className="font-medium">Opt out</span> of tax updates from TTT Tax Services (clause 11.3).
                                     </span>
                                 </label>
                             </div>
