@@ -349,12 +349,11 @@ export default function TaxEnquiryForm({ onBack }: { onBack?: () => void }) {
                         {/* Daniel, 9 Dec 2026 (after the demo, option A): "I agree to TTT Tax Services' Terms and Conditions",
                             ticked to start; the link opens the full Letter of Engagement here as a drop-down, with the email and
                             WhatsApp choices (also ticked to start) at its bottom. Was a pop-up with the two ticks below. */}
-                        {/* Daniel, 14 Dec 2026: "Your agreement" card. The full text (Letter of Engagement + Dec 2026 Standard T&Cs)
+                        {/* Daniel, 14 Dec 2026: agreement card with no heading (only Download PDF, on the right). The full text (Letter of Engagement + Dec 2026 Standard T&Cs)
                             in a grey scroll box, Download PDF opens the Dec 2026 PDF, the acceptance tick sits under the box (ticked to
                             start). The WhatsApp choice stays at the end of the text, inside the scroll (Daniel, 9 Dec 2026). */}
                         <div className={`border rounded-xl mb-1 bg-white p-3.5 ${err.acceptedTerms ? 'border-red-400' : 'border-slate-200'}`}>
-                            <div className="flex items-center justify-between gap-3 mb-2">
-                                <h4 className="font-semibold text-slate-800">Your agreement</h4>
+                            <div className="flex items-center justify-end gap-3 mb-2">
                                 <a href={TERMS_PDF} target="_blank" rel="noopener noreferrer"
                                     className="inline-flex items-center gap-1.5 text-sm font-medium text-[#0077BB] hover:underline underline-offset-2">
                                     <Download size={16} aria-hidden="true" />Download PDF</a>
